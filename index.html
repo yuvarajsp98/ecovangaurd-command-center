@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoVanguard Command Center — Smart Highway IoT Fleet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./enterprise-suite.css" />
+  <style>
+    :root {
+      --bg-canvas: #F1F5F9;
+      --bg-sidebar: #FFFFFF;
+      --bg-topbar: rgba(255, 255, 255, 0.9);
+      --bg-surface: rgba(255, 255, 255, 0.94);
+      --bg-inset: #F1F5F9;
+      --border: #CBD5E1;
+      --text: #0F172A;
+      --text-muted: #475569;
+      --text-dim: #64748B;
+      --grid-line: rgba(15, 23, 42, 0.055);
+      --orange: #F97316;
+      --amber: #F59E0B;
+      --emerald: #10B981;
+      --cyan: #06B6D4;
+      --red: #EF4444;
+      --slate: #64748B;
+      --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --danger-text: #B91C1C;
+    }
+    html.dark {
+      --bg-canvas: #090D16;
+      --bg-sidebar: #0B111E;
+      --bg-topbar: rgba(9, 13, 22, 0.9);
+      --bg-surface: rgba(17, 24, 39, 0.8);
+      --bg-inset: #0B111E;
+      --border: #1F2937;
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --grid-line: rgba(148, 163, 184, 0.06);
+      --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.32);
+      --danger-text: #FCA5A5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg-canvas); color: var(--text); overflow: hidden; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    button, input, select { font-family: inherit; }
+    button { cursor: pointer; }
+
+    /* Layout shell */
+    .app-shell { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+    .sidebar {
+      width: 252px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; transition: width .2s ease, transform .2s ease; z-index: 40;
+    }
+    .sidebar.collapsed { width: 72px; }
+    .sidebar-brand {
+      height: 64px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; border-bottom: 1px solid var(--border);
+    }
+    .brand-left { display: flex; align-items: center; gap: 10px; overflow: hidden; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; position: relative;
+      background: linear-gradient(135deg, #F97316, #D97706);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 20px rgba(249,115,22,.38); color: #fff;
+    }
+    .brand-dot {
+      position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 99px;
+      background: #10B981; border: 2px solid var(--bg-sidebar);
+    }
+    .brand-title { font-size: 14px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+    .brand-title span { color: #F97316; }
+    .brand-sub { font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+    .sidebar.collapsed .hide-collapsed { display: none; }
+
+    .nav-list { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+      border-radius: 11px; border: 1px solid transparent; background: transparent;
+      color: var(--text-muted); font-size: 13px; font-weight: 600; transition: all .15s; position: relative;
+      text-align: left;
+    }
+    .nav-btn:hover { background: rgba(148,163,184,.1); color: var(--text); }
+    .nav-btn.active { background: rgba(249,115,22,.14); border-color: rgba(249,115,22,.38); color: #F97316; }
+    .nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+    .nav-badge {
+      margin-left: auto; border-radius: 99px; padding: 1px 7px; font-size: 10px; font-weight: 700;
+      background: #EF4444; color: #fff;
+    }
+    .sidebar.collapsed .nav-badge { position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+    .sidebar-foot { padding: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .mesh-pill {
+      padding: 9px 11px; border-radius: 11px; border: 1px solid rgba(16,185,129,.28); background: rgba(16,185,129,.06);
+      font-size: 11px;
+    }
+    .mesh-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #10B981; }
+    .mesh-sub { margin-top: 3px; font-size: 9.5px; color: var(--text-muted); }
+    .collapse-btn {
+      width: 100%; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .collapse-btn:hover { color: var(--text); border-color: rgba(249,115,22,.5); }
+
+    /* Main column */
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      background: var(--bg-topbar); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
+      z-index: 30; flex-shrink: 0;
+    }
+    .topbar-row1 {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 10px 18px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 210px; }
+    .menu-toggle {
+      display: none; padding: 7px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-inset); color: var(--text);
+    }
+    .search-wrap { position: relative; flex: 1; max-width: 260px; }
+    .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--text-dim); pointer-events: none; }
+    .search-input {
+      width: 100%; padding: 7px 10px 7px 31px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg-inset); color: var(--text); font-size: 12px; outline: none;
+    }
+    .search-input:focus { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(249,115,22,.22); }
+    .corridor-pills {
+      display: flex; gap: 3px; padding: 3px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-inset);
+    }
+    .pill-btn {
+      padding: 4px 10px; border-radius: 6px; border: none; background: transparent;
+      color: var(--text-muted); font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .pill-btn.active { background: #F97316; color: #fff; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .clock-pill {
+      display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg-inset); font-size: 11.5px; color: var(--cyan); font-weight: 600;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 99px; background: #10B981; animation: pulseDot 1.6s infinite; }
+    .icon-btn {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg-inset); color: var(--text); font-size: 11.5px; font-weight: 600;
+    }
+    .icon-btn:hover { border-color: #F97316; }
+    .icon-btn.danger:hover { border-color: #EF4444; color: #EF4444; }
+    .topbar-row2 {
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 18px; border-top: 1px solid var(--border);
+    }
+    .kpi-pill {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px;
+      border-radius: 99px; border: 1px solid var(--border); background: var(--bg-inset); font-size: 11.5px;
+    }
+    .kpi-pill.emerald { border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.1); }
+    .kpi-pill.amber { border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.1); }
+    .kpi-pill.red { border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.12); box-shadow: 0 0 0 1px rgba(239,68,68,.25); }
+    .kpi-pill.cyan { border-color: rgba(6,182,212,.35); background: rgba(6,182,212,.1); }
+    .kpi-pill.orange { border-color: rgba(249,115,22,.35); background: rgba(249,115,22,.1); }
+    .kpi-label { color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+    .kpi-val { font-weight: 800; white-space: nowrap; }
+    .kpi-pill.emerald .kpi-val { color: #10B981; }
+    .kpi-pill.amber .kpi-val { color: #F59E0B; }
+    .kpi-pill.red .kpi-val { color: #EF4444; }
+    .kpi-pill.cyan .kpi-val { color: #06B6D4; }
+    .kpi-pill.orange .kpi-val { color: #F97316; }
+
+    /* Workspace */
+    .workspace { flex: 1; overflow-y: auto; padding: 16px 18px 80px; }
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px;
+      backdrop-filter: blur(12px); box-shadow: var(--shadow-card);
+    }
+    .grid-overview { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 16px; }
+    .grid-bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 16px; margin-top: 16px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+
+    /* Map */
+    .map-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+    }
+    .map-title { font-size: 14px; font-weight: 800; }
+    .map-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .map-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .act-chip {
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .act-chip.orange { border-color: rgba(249,115,22,.4); background: rgba(249,115,22,.1); color: #F97316; }
+    .act-chip.red { border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.1); color: #EF4444; }
+    .act-chip.emerald { border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.1); color: #10B981; }
+    .act-chip:hover { filter: brightness(1.18); }
+
+    .map-viewport {
+      position: relative; height: 470px; width: 100%; overflow: hidden; background: #0A101D;
+      background-image: linear-gradient(to right, rgba(148,163,184,.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,.06) 1px, transparent 1px);
+      background-size: 32px 32px; border-radius: 0 0 16px 16px; user-select: none;
+    }
+    .map-zoom-controls { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .map-zbtn {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid #334155; background: rgba(15,23,42,.92);
+      color: #F8FAFC; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+    .map-zbtn:hover { border-color: #F97316; color: #F97316; }
+    .map-legend {
+      position: absolute; bottom: 12px; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(51,65,85,.8); background: rgba(9,13,22,.9);
+      font-size: 11px; color: #CBD5E1; backdrop-filter: blur(8px);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+    .leg-dot { width: 9px; height: 9px; border-radius: 99px; display: inline-block; }
+    .map-hover-card {
+      position: absolute; top: 12px; left: 12px; width: 224px; padding: 11px; border-radius: 12px;
+      border: 1px solid rgba(100,116,139,.6); background: rgba(9,13,22,.95); color: #F8FAFC;
+      box-shadow: 0 14px 36px rgba(0,0,0,.5); pointer-events: none; display: none;
+    }
+
+    /* Cards & tables */
+    .pad { padding: 15px; }
+    .section-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+    .energy-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stat-mini { padding: 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg-inset); }
+    .stat-mini.amber { border-color: rgba(245,158,11,.3); background: rgba(245,158,11,.08); }
+    .stat-mini.cyan { border-color: rgba(6,182,212,.3); background: rgba(6,182,212,.08); }
+    .stat-mini.emerald { border-color: rgba(16,185,129,.3); background: rgba(16,185,129,.08); }
+    .stat-mini-val { font-size: 15px; font-weight: 800; margin-top: 3px; }
+    .stat-mini-sub { font-size: 9.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .fault-item {
+      width: 100%; text-align: left; padding: 10px; border-radius: 11px; border: 1px solid rgba(239,68,68,.4);
+      background: rgba(239,68,68,.09); color: var(--text); margin-top: 8px; display: block; transition: transform .12s;
+    }
+    .fault-item.warning { border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.09); }
+    .fault-item:hover { transform: translateY(-1px); }
+
+    .quick-poles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .qp-card {
+      padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-inset);
+      text-align: left; color: var(--text); transition: border-color .15s;
+    }
+    .qp-card:hover { border-color: #F97316; }
+
+    .log-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; max-height: 215px; overflow-y: auto; }
+    .log-item { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-inset); font-size: 11px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      text-align: left; padding: 11px 12px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--text-muted); border-bottom: 1px solid var(--border); background: var(--bg-inset); white-space: nowrap;
+    }
+    td { padding: 11px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tr:hover td { background: rgba(249,115,22,.05); cursor: pointer; }
+
+    /* Badges */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px;
+      font-size: 10px; font-weight: 700; white-space: nowrap;
+    }
+    .status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+    .st-healthy { background: rgba(16,185,129,.16); color: #10B981; }
+    .st-low-battery { background: rgba(245,158,11,.18); color: #F59E0B; }
+    .st-damaged { background: rgba(239,68,68,.18); color: #EF4444; }
+    .st-maintenance { background: rgba(100,116,139,.2); color: #94A3B8; }
+
+    /* Range sliders */
+    input[type="range"].ev-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 99px;
+      background: rgba(148,163,184,.28); outline: none; margin-top: 4px;
+    }
+    input[type="range"].ev-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 99px; background: #F97316;
+      border: 2px solid #FFF7ED; cursor: pointer; box-shadow: 0 0 10px rgba(249,115,22,.55);
+    }
+    input[type="range"].ev-slider.cyan::-webkit-slider-thumb { background: #06B6D4; box-shadow: 0 0 10px rgba(6,182,212,.55); }
+    input[type="range"].ev-slider.emerald::-webkit-slider-thumb { background: #10B981; box-shadow: 0 0 10px rgba(16,185,129,.55); }
+    input[type="range"].ev-slider.amber::-webkit-slider-thumb { background: #F59E0B; box-shadow: 0 0 10px rgba(245,158,11,.55); }
+
+    /* Slide-over Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.58); backdrop-filter: blur(2px);
+      z-index: 60; display: none; justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer-panel {
+      width: 100%; max-width: 495px; height: 100%; background: var(--bg-sidebar); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; box-shadow: -14px 0 42px rgba(0,0,0,.45);
+    }
+    .drawer-head {
+      padding: 15px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 15px 18px 28px; display: flex; flex-direction: column; gap: 14px; }
+    .twin-box {
+      position: relative; height: 210px; flex-shrink: 0; border-radius: 15px; border: 1px solid #334155; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    }
+    .twin-box.compact { height: 150px; }
+    .twin-road { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(180deg, #1E293B, #020617); border-top: 1px solid #334155; }
+    .twin-assembly { position: relative; z-index: 5; display: flex; flex-direction: column; align-items: center; transform-origin: bottom center; transition: transform .6s ease; margin-bottom: 8px; }
+    .twin-sign {
+      display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 2px solid #F97316;
+      background: #0B0F17; position: relative;
+    }
+    .twin-pole { width: 10px; height: 30px; background: linear-gradient(90deg, #475569, #CBD5E1, #334155); }
+    .twin-tag {
+      position: absolute; z-index: 10; padding: 2px 7px; border-radius: 6px; border: 1px solid #334155;
+      background: rgba(2,6,23,.88); font-size: 9.5px; font-weight: 700;
+    }
+    .ctrl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .ctrl-btn {
+      padding: 8px 6px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-inset);
+      color: var(--text); font-size: 11px; font-weight: 700; text-align: center; transition: all .15s;
+    }
+    .ctrl-btn:hover { border-color: #F97316; }
+    .ctrl-btn.active-orange { background: #F97316; border-color: #F97316; color: #fff; box-shadow: 0 0 16px rgba(249,115,22,.4); }
+    .ctrl-btn.active-red { background: #DC2626; border-color: #EF4444; color: #fff; box-shadow: 0 0 16px rgba(239,68,68,.45); }
+    .ctrl-btn.active-emerald { background: #059669; border-color: #10B981; color: #fff; }
+    .ctrl-btn.active-cyan { background: #0891B2; border-color: #06B6D4; color: #fff; }
+    .ctrl-btn.active-slate { background: #475569; border-color: #64748B; color: #fff; }
+    .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .metric-tile { padding: 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg-inset); }
+    .metric-tile.red { border-color: rgba(239,68,68,.5); background: rgba(239,68,68,.1); }
+    .metric-tile.amber { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.1); }
+    .metric-tile.orange { border-color: rgba(249,115,22,.45); background: rgba(249,115,22,.1); }
+    .push-btn {
+      width: 100%; padding: 11px; border-radius: 11px; border: none; color: #fff; font-size: 13px; font-weight: 800;
+      background: linear-gradient(90deg, #F97316, #F59E0B); box-shadow: 0 0 22px rgba(249,115,22,.35);
+    }
+    .push-btn:hover { filter: brightness(1.08); }
+
+    /* Floating simulator (bottom-right, clear of sidebar & mesh pill) */
+    .float-sim-wrap { position: fixed; right: 18px; bottom: 18px; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; }
+    .float-sim-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px;
+      border: 1px solid rgba(6,182,212,.55); background: rgba(11,17,30,.96); color: #22D3EE;
+      font-size: 12px; font-weight: 700; box-shadow: 0 0 22px rgba(6,182,212,.28); backdrop-filter: blur(8px);
+    }
+    .float-sim-pill:hover { border-color: #F97316; color: #FDBA74; }
+    .float-sim-panel {
+      width: 344px; max-width: calc(100vw - 32px); padding: 14px; border-radius: 16px;
+      border: 1px solid rgba(6,182,212,.45); background: var(--bg-sidebar); box-shadow: 0 20px 50px rgba(0,0,0,.5);
+      display: none; flex-direction: column; gap: 11px;
+    }
+    .float-sim-panel.open { display: flex; }
+
+    /* Kanban */
+    .kanban-col {
+      padding: 11px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-surface);
+      display: flex; flex-direction: column; gap: 9px; min-height: 290px;
+    }
+    .kanban-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 11.5px; font-weight: 700; }
+    .inc-card {
+      padding: 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--bg-inset);
+      display: flex; flex-direction: column; gap: 6px; font-size: 11px;
+    }
+    .inc-card.crit { border-color: rgba(239,68,68,.4); }
+    .inc-card.done { border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.06); }
+
+    /* Toasts */
+    .toast-stack {
+      position: fixed; right: 18px; bottom: 72px; z-index: 95; width: min(350px, calc(100vw - 32px));
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg-sidebar); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: flex; gap: 10px; align-items: flex-start;
+      border-left: 4px solid #06B6D4; animation: slideIn .2s ease;
+    }
+    .toast.success { border-left-color: #10B981; }
+    .toast.warning { border-left-color: #F59E0B; }
+    .toast.error { border-left-color: #EF4444; }
+    .toast-title { font-size: 12.5px; font-weight: 700; }
+    .toast-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Keyframes */
+    @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+    @keyframes pulseRing { 0% { transform: scale(.85); opacity: .85; } 80%,100% { transform: scale(2.2); opacity: 0; } }
+    @keyframes strobeFlash { 0%,49% { opacity: 1; } 50%,100% { opacity: .14; } }
+    @keyframes dashFlow { 0% { stroke-dashoffset: 24; } 100% { stroke-dashoffset: 0; } }
+    @keyframes slideIn { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .strobe-anim { animation: strobeFlash .6s steps(2, start) infinite; }
+    .flow-dash { animation: dashFlow 1.2s linear infinite; }
+    .spin-slow { animation: spin 1.6s linear infinite; transform-origin: center; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .btn-primary {
+      padding: 8px 13px; border-radius: 9px; border: none; background: #F97316; color: #fff;
+      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-danger {
+      padding: 8px 13px; border-radius: 9px; border: none; background: #DC2626; color: #fff;
+      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-emerald {
+      padding: 7px 11px; border-radius: 8px; border: none; background: #059669; color: #fff;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-outline {
+      padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-inset);
+      color: var(--text); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-outline:hover { border-color: #F97316; }
+
+    /* Mobile drawer overlay */
+    .mobile-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 35; }
+    .mobile-scrim.open { display: block; }
+
+    @media (max-width: 1160px) {
+      .grid-overview, .grid-bottom, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .quick-poles { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 960px) {
+      .sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); width: 256px !important; }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .menu-toggle { display: inline-flex; }
+      .corridor-pills { display: none; }
+    }
+    @media (max-width: 600px) {
+      .quick-poles { grid-template-columns: repeat(2, 1fr); }
+      .grid-4 { grid-template-columns: 1fr; }
+      .clock-pill { display: none; }
+      .hide-xs { display: none; }
+      .map-viewport { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="mobileScrim" class="mobile-scrim"></div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-left">
+          <div class="brand-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+            <span class="brand-dot"></span>
+          </div>
+          <div class="hide-collapsed">
+            <div class="brand-title">Eco<span>Vanguard</span></div>
+            <div class="brand-sub mono">Command Center</div>
+          </div>
+        </div>
+      </div>
+
+      <nav id="navList" class="nav-list"></nav>
+
+      <div class="sidebar-foot">
+        <div class="mesh-pill hide-collapsed">
+          <div class="mesh-top">
+            <span style="display:flex;align-items:center;gap:6px;"><span class="live-dot"></span>LoRa/LTE Mesh Live</span>
+            <span class="mono">2s</span>
+          </div>
+          <div class="mesh-sub mono">ESP32-WROOM • 2S LiFePO4</div>
+        </div>
+        <button id="collapseBtn" class="collapse-btn">⟨⟩ <span class="hide-collapsed">Collapse</span></button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-row1">
+          <div class="topbar-left">
+            <button id="mobileMenuBtn" class="menu-toggle" aria-label="Open menu">☰</button>
+            <div class="search-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="searchInput" class="search-input" type="text" placeholder="Search Pole ID or Highway..." />
+            </div>
+            <div id="corridorPills" class="corridor-pills"></div>
+          </div>
+
+          <div class="topbar-right">
+            <select id="corridorSelect" class="icon-btn" style="display:none;" aria-label="Corridor Filter">
+              <option value="All">All</option>
+              <option value="NH-275 Mysuru">NH-275 Mysuru</option>
+              <option value="SH-17 Ghat">SH-17 Ghat</option>
+              <option value="NH-766">NH-766</option>
+            </select>
+            <div class="clock-pill mono"><span class="live-dot"></span><span id="clockText">--:--:--</span> IST</div>
+            <button id="themeBtn" class="icon-btn" title="Toggle Dark Telemetry / Daylight Field Mode">☀️ <span class="hide-xs" id="themeLabel">Daylight</span></button>
+            <button id="resetBtn" class="icon-btn danger" title="Reset Demo Data">↺ <span class="hide-xs">Reset Demo</span></button>
+          </div>
+        </div>
+        <div id="kpiRow" class="topbar-row2"></div>
+      </header>
+
+      <main id="workspace" class="workspace"></main>
+    </div>
+  </div>
+
+  <!-- Slide-Over Digital Twin Inspector Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop">
+    <aside id="drawerPanel" class="drawer-panel"></aside>
+  </div>
+
+  <!-- Floating Live Field Simulator -->
+  <div id="floatSimWrap" class="float-sim-wrap">
+    <div id="floatSimPanel" class="float-sim-panel"></div>
+    <button id="floatSimBtn" class="float-sim-pill">⚡ Live Simulator <span id="floatSimDot" style="display:none;width:8px;height:8px;border-radius:99px;background:#F97316;"></span></button>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'ecovanguard_standalone_state_v2';
+      const CORRIDORS = ['All', 'NH-275 Mysuru', 'SH-17 Ghat', 'NH-766'];
+      const TECHS = [
+        'Suresh Kadam – Mysuru Unit',
+        'Kavitha Nair – Ramanagara Unit',
+        'Rakesh Gowda – Madikeri Ghat Unit',
+        'Pradeep Shetty – Nanjangud Unit',
+        'Unassigned'
+      ];
+      const SPARES = [
+        'Amber LED Matrix Strip (24W)',
+        'MPU6050 6-Axis IMU Module',
+        '2S LiFePO4 12Ah Cell Pack',
+        'Micro-VAWT Bearing & Hub',
+        'ESP32-WROOM-32D Controller',
+        'Anchor Base Bolts (M16 Set)'
+      ];
+      const STAGES = [
+        { s: 1, short: 'Fault Detected', color: '#EF4444' },
+        { s: 2, short: 'Crew Dispatched', color: '#F97316' },
+        { s: 3, short: 'Tech On-Site', color: '#F59E0B' },
+        { s: 4, short: 'Repaired & Verified', color: '#06B6D4' },
+        { s: 5, short: 'Restored Online', color: '#10B981' }
+      ];
+      const NAV_ITEMS = [
+        { id: 'overview', label: 'Fleet Overview & Map', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>' },
+        { id: 'signboards', label: 'Live Signboards', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h12l3 3-3 3H5z"/></svg>' },
+        { id: 'triage', label: 'Damage & Fault Triage', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' },
+        { id: 'analytics', label: 'Energy & Weather', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>' },
+        { id: 'simulator', label: 'Hardware Simulator', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>' }
+      ];
+
+      function seedFleet() {
+        const signs = [
+          { id:'EV-NH275-01', name:'Bidadi Express Curve', corridor:'NH-275 Mysuru', km:32.4, gps:[12.7962,77.3861], pos:[848,122], type:'curve-right', label:'RIGHT CURVE', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.72, soc:88, solar:11.4, wind:4.8, load:5.2, autoD:6.4, lux:118, cars:1482, hold:0, rain:18, tilt:0.4, g:0.08, ma:780, br:24, rssi:-68, temp:27.4, hb:14, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:20, lowBatt:15, rainSens:'Medium', rev:4 } },
+          { id:'EV-NH275-02', name:'Ramanagara Bypass', corridor:'NH-275 Mysuru', km:48.2, gps:[12.7219,77.2812], pos:[752,184], type:'curve-left', label:'LEFT CURVE', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.68, soc:84, solar:10.2, wind:5.6, load:5.5, autoD:6.1, lux:94, cars:1294, hold:12, rain:22, tilt:0.7, g:0.14, ma:1520, br:100, rssi:-71, temp:26.8, hb:8, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:25, lowBatt:15, rainSens:'Medium', rev:3 } },
+          { id:'EV-NH275-03', name:'Channapatna Bridge', corridor:'NH-275 Mysuru', km:61.8, gps:[12.6518,77.2067], pos:[668,242], type:'bridge', label:'NARROW BRIDGE', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.81, soc:92, solar:12.1, wind:6.2, load:4.9, autoD:6.8, lux:132, cars:1106, hold:0, rain:14, tilt:0.3, g:0.05, ma:710, br:20, rssi:-64, temp:27.1, hb:6, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:18, lowBatt:15, rainSens:'High', rev:5 } },
+          { id:'EV-NH275-04', name:'Maddur Blind Turn', corridor:'NH-275 Mysuru', km:82.5, gps:[12.5844,77.0439], pos:[576,276], type:'curve-right', label:'SHARP CURVE', mode:'auto', status:'low-battery', fault:'Battery SoC 13.8% below 15% failsafe threshold (tree shade)', ledFault:false,
+            t:{ v:5.94, soc:13.8, solar:2.1, wind:1.4, load:3.1, autoD:0.9, lux:62, cars:988, hold:0, rain:68, tilt:1.2, g:0.07, ma:420, br:12, rssi:-81, temp:24.5, hb:28, fw:'v3.4.1-EV' },
+            c:{ eco:15, boost:85, holdSec:15, lowBatt:15, rainSens:'Medium', rev:2 } },
+          { id:'EV-NH275-05', name:'Mandya Flyover Approach', corridor:'NH-275 Mysuru', km:99.1, gps:[12.5223,76.8975], pos:[486,292], type:'junction', label:'MERGE AHEAD', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.64, soc:79, solar:9.8, wind:5.4, load:5.1, autoD:5.6, lux:85, cars:1624, hold:0, rain:26, tilt:0.6, g:0.11, ma:740, br:22, rssi:-69, temp:26.2, hb:11, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:20, lowBatt:15, rainSens:'Medium', rev:3 } },
+          { id:'EV-NH275-06', name:'Srirangapatna River Curve', corridor:'NH-275 Mysuru', km:124.6, gps:[12.4212,76.6934], pos:[406,314], type:'curve-left', label:'RIVER CURVE', mode:'strobe', status:'damaged', fault:'MPU6050 Tilt 28.4° (>15° limit) — Suspected vehicle sideswipe', ledFault:false,
+            t:{ v:6.38, soc:64, solar:4.5, wind:2.1, load:8.6, autoD:3.1, lux:72, cars:742, hold:0, rain:44, tilt:28.4, g:3.42, ma:1180, br:95, rssi:-86, temp:28.9, hb:19, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:30, lowBatt:15, rainSens:'High', rev:4 } },
+          { id:'EV-NH766-07', name:'Nanjangud Industrial Bend', corridor:'NH-766', km:18.3, gps:[12.1191,76.6808], pos:[424,392], type:'curve-right', label:'CURVE AHEAD', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.76, soc:91, solar:11.9, wind:4.2, load:4.8, autoD:6.6, lux:110, cars:836, hold:0, rain:19, tilt:0.5, g:0.06, ma:690, br:20, rssi:-72, temp:27.9, hb:12, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:20, lowBatt:15, rainSens:'Low', rev:2 } },
+          { id:'EV-NH766-08', name:'Begur Forest Crossing', corridor:'NH-766', km:34.7, gps:[11.9584,76.6782], pos:[454,456], type:'wildlife', label:'WILDLIFE ZONE', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.58, soc:74, solar:8.6, wind:3.9, load:5.4, autoD:5.1, lux:52, cars:412, hold:0, rain:34, tilt:0.9, g:0.04, ma:860, br:30, rssi:-79, temp:25.1, hb:23, fw:'v3.4.2-EV' },
+            c:{ eco:30, boost:100, holdSec:30, lowBatt:18, rainSens:'High', rev:5 } },
+          { id:'EV-NH766-09', name:'Gundlupet Junction Curve', corridor:'NH-766', km:56.2, gps:[11.8075,76.6911], pos:[504,508], type:'junction', label:'Y-JUNCTION', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.69, soc:86, solar:11.1, wind:5.9, load:5.0, autoD:6.3, lux:104, cars:658, hold:0, rain:21, tilt:0.2, g:0.06, ma:720, br:20, rssi:-74, temp:26.5, hb:9, fw:'v3.4.2-EV' },
+            c:{ eco:20, boost:100, holdSec:20, lowBatt:15, rainSens:'Medium', rev:3 } },
+          { id:'EV-SH17-10', name:'Hunsur Ghat Entry', corridor:'SH-17 Ghat', km:11.4, gps:[12.3071,76.2904], pos:[304,312], type:'curve-right', label:'GHAT ENTRY', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.61, soc:77, solar:9.4, wind:7.4, load:5.6, autoD:5.8, lux:68, cars:590, hold:0, rain:48, tilt:0.8, g:0.09, ma:920, br:35, rssi:-77, temp:23.8, hb:17, fw:'v3.4.2-EV' },
+            c:{ eco:25, boost:100, holdSec:30, lowBatt:15, rainSens:'High', rev:6 } },
+          { id:'EV-SH17-11', name:'Kushalnagar Hairpin #4', corridor:'SH-17 Ghat', km:42.9, gps:[12.4562,75.9588], pos:[204,244], type:'hairpin', label:'HAIRPIN #4', mode:'auto', status:'damaged', fault:'LED Open-Circuit (0 mA draw at 18 lux night) — Disconnected strip', ledFault:true,
+            t:{ v:6.55, soc:72, solar:6.8, wind:8.1, load:1.2, autoD:7.9, lux:18, cars:384, hold:0, rain:74, tilt:2.1, g:0.24, ma:0, br:0, rssi:-84, temp:20.4, hb:15, fw:'v3.4.1-EV' },
+            c:{ eco:30, boost:100, holdSec:35, lowBatt:20, rainSens:'High', rev:4 } },
+          { id:'EV-SH17-12', name:'Madikeri Fog Pass', corridor:'SH-17 Ghat', km:68.5, gps:[12.4244,75.7382], pos:[112,162], type:'fog-chevron', label:'DENSE FOG', mode:'auto', status:'healthy', fault:null, ledFault:false,
+            t:{ v:6.59, soc:76, solar:5.9, wind:10.6, load:6.8, autoD:6.2, lux:28, cars:318, hold:0, rain:82, tilt:0.6, g:0.13, ma:1480, br:92, rssi:-82, temp:18.6, hb:21, fw:'v3.4.2-EV' },
+            c:{ eco:30, boost:100, holdSec:40, lowBatt:20, rainSens:'High', rev:7 } }
+        ];
+        const incidents = [
+          { id:'INC-2026-084', signId:'EV-NH275-06', signName:'Srirangapatna River Curve', faultType:'Tilt / Impact', severity:'critical', reading:'MPU6050 Tilt 28.4° | Peak 3.42G', stage:2, tech:'Suresh Kadam – Mysuru Unit', spares:['Anchor Base Bolts (M16 Set)'], history:['21:41 — Auto-Triage locked GPS','21:54 — Dispatched Suresh Kadam'] },
+          { id:'INC-2026-085', signId:'EV-SH17-11', signName:'Kushalnagar Hairpin #4', faultType:'LED Open-Circuit', severity:'critical', reading:'LED Current 0 mA @ 18 Lux', stage:1, tech:'Unassigned', spares:['Amber LED Matrix Strip (24W)'], history:['22:08 — Night current dropped to 0 mA'] },
+          { id:'INC-2026-083', signId:'EV-NH275-04', signName:'Maddur Blind Turn', faultType:'Low Battery Critical', severity:'warning', reading:'2S LiFePO4 13.8% (5.94V)', stage:1, tech:'Kavitha Nair – Ramanagara Unit', spares:[], history:['20:16 — Entered Eco Failsafe (<15%)'] }
+        ];
+        const stream = Array.from({ length: 14 }, (_, i) => ({
+          label: `-${(14 - i) * 2}s`,
+          solar: +(8.4 + Math.sin(i * 0.5) * 0.8).toFixed(1),
+          wind: +(5.4 + Math.cos(i * 0.65) * 1.1).toFixed(1),
+          load: +(5.0 + Math.sin(i * 0.4) * 0.4).toFixed(1)
+        }));
+        return {
+          signs, incidents, stream,
+          env: { override: false, hour: 23.2, rain: 32, wind: 28, drain: 0 },
+          kwh: 148.6, inr: 108000,
+          logs: [
+            { target:'EV-NH275-06', action:'Dispatched Suresh Kadam – Mysuru Unit (Tilt 28.4°)', status:'ALERT' },
+            { target:'EV-NH275-06', action:'Triggered Emergency Strobe (Hazard Warning)', status:'ACK' },
+            { target:'EV-SH17-12', action:'Pushed Config rev.7 (Rain Sensitivity: High)', status:'ACK' }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let ui = {
+        tab: 'overview',
+        corridor: 'All',
+        search: '',
+        selectedId: null,
+        boardView: 'grid',
+        statusFilter: 'all',
+        triageView: 'kanban',
+        floatOpen: false,
+        dark: true,
+        mapZoom: 1,
+        mapPan: { x: 0, y: 0 },
+        mapDragging: false,
+        drawerBusy: false,
+        simTarget: 'EV-NH275-01',
+        draft: null
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.signs) && p.signs.length === 12) return p;
+          }
+        } catch (e) {}
+        return seedFleet();
+      }
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const fmtINR = n => '₹' + Math.round(n).toLocaleString('en-IN');
+      const fmtHour = h => `${String(Math.floor(h)%24).padStart(2,'0')}:${String(Math.floor((h%1)*60)).padStart(2,'0')}`;
+      const stColor = s => s==='healthy'?'#10B981':s==='low-battery'?'#F59E0B':s==='damaged'?'#EF4444':'#64748B';
+      const stLabel = s => s==='healthy'?'Optimal':s==='low-battery'?'Eco / Low Batt':s==='damaged'?'Fault / Damaged':'Maintenance';
+
+      function toast(title, desc, variant='info') {
+        const stack = document.getElementById('toastStack');
+        const el = document.createElement('div');
+        el.className = `toast ${variant}`;
+        el.style.cursor = 'pointer';
+        el.title = 'Click to dismiss';
+        el.innerHTML = `<div style="flex:1;min-width:0;"><div class="toast-title">${title}</div>${desc?`<div class="toast-desc">${desc}</div>`:''}</div>`;
+        el.onclick = () => el.remove();
+        stack.appendChild(el);
+        while (stack.children.length > 4) stack.removeChild(stack.firstChild);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 3800);
+      }
+
+      function addLog(target, action, status='ACK') {
+        state.logs.unshift({ target, action, status });
+        if (state.logs.length > 20) state.logs.pop();
+      }
+
+      function evaluateStatus(s) {
+        if (s.mode === 'maintenance') return { status: 'maintenance', fault: s.fault || 'Scheduled maintenance' };
+        if (s.t.tilt > 15) return { status: 'damaged', fault: `MPU6050 Tilt ${s.t.tilt.toFixed(1)}° (>15° limit)` };
+        if (s.ledFault || (s.t.lux < 80 && s.t.ma === 0 && s.t.soc > 2)) return { status: 'damaged', fault: `LED Open-Circuit (0 mA @ ${Math.round(s.t.lux)} lux)` };
+        if (s.t.soc < s.c.lowBatt) return { status: 'low-battery', fault: `Battery SoC ${s.t.soc.toFixed(1)}% below ${s.c.lowBatt}% failsafe` };
+        return { status: 'healthy', fault: null };
+      }
+
+      function signGlyphSVG(type, color) {
+        switch (type) {
+          case 'curve-right': return `<path d="M42 78 L42 54 C42 40 52 34 64 34 L72 34 M62 24 L74 34 L62 44" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+          case 'curve-left': return `<path d="M66 78 L66 54 C66 40 56 34 44 34 L36 34 M46 24 L34 34 L46 44" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+          case 'hairpin': return `<path d="M36 78 L36 42 C36 27 64 27 64 42 L64 72 M54 62 L64 74 L74 62" fill="none" stroke="${color}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+          case 'bridge': return `<g fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"><path d="M32 76 L44 50 L44 26"/><path d="M76 76 L64 50 L64 26"/><line x1="32" y1="50" x2="76" y2="50" stroke-dasharray="4 4" stroke-width="3.5"/></g>`;
+          case 'junction': return `<path d="M54 78 L54 46 M54 50 L36 32 M54 50 L72 32 M36 42 L36 30 L48 30 M60 30 L72 30 L72 42" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+          case 'wildlife': return `<g fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round"><path d="M54 24 L54 54"/><circle cx="54" cy="68" r="3" fill="${color}"/><path d="M30 48 L44 38 L54 46 L66 36 L78 48" stroke-width="4"/></g>`;
+          default: return `<g fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M26 36 L44 54 L26 72"/><path d="M46 36 L64 54 L46 72"/><path d="M66 36 L84 54 L66 72"/></g>`;
+        }
+      }
+
+      function renderTwinHTML(s, compact=false) {
+        const isStrobe = s.mode === 'strobe' && !s.ledFault;
+        const isOff = s.mode === 'maintenance' || s.mode === 'rebooting' || s.ledFault;
+        const vis = isOff ? 0 : Math.max(0.08, s.t.br / 100);
+        const tilt = clamp(s.t.tilt, -34, 34);
+        const glow = isOff ? 0 : Math.round(6 + vis * 26);
+        const size = compact ? 84 : 108;
+        const col = isOff ? '#334155' : '#F97316';
+        const isNight = s.t.lux < 350;
+        const bg = isNight ? 'radial-gradient(circle at 50% 42%, rgba(249,115,22,.16), #070B14 70%)' : 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)';
+        const rainSVG = s.t.rain > 45 ? `<svg style="position:absolute;inset:0;width:100%;height:100%;opacity:${0.2 + (s.t.rain/280)};pointer-events:none;" viewBox="0 0 300 200" preserveAspectRatio="none">${Array.from({length:16},(_,i)=>`<line x1="${i*19+5}" y1="${(i*23)%140}" x2="${i*19-6}" y2="${((i*23)%140)+24}" stroke="#94A3B8" stroke-width="1"/>`).join('')}</svg>` : '';
+        return `
+          <div class="twin-box ${compact?'compact':''}" style="background:${bg};">
+            ${rainSVG}
+            <div class="twin-tag mono" style="left:10px;top:9px;color:#F97316;">${s.label}${isStrobe?' • STROBE':''}</div>
+            <div class="twin-tag mono" style="right:10px;top:9px;color:#F8FAFC;">OUT: ${s.t.br}%</div>
+            <div class="twin-tag mono" style="right:10px;top:31px;color:${Math.abs(s.t.tilt)>15?'#F87171':'#34D399'};border-color:${Math.abs(s.t.tilt)>15?'rgba(239,68,68,.55)':'#334155'};">TILT: ${s.t.tilt.toFixed(1)}°</div>
+            <div class="twin-assembly" style="transform:rotate(${tilt}deg);">
+              <div style="display:flex;align-items:flex-end;gap:10px;margin-bottom:2px;">
+                <div style="width:44px;height:10px;transform:rotate(-10deg);border-radius:2px;border:1px solid rgba(34,211,238,.55);background:linear-gradient(90deg,#083344,#075985,#083344);"></div>
+                <div style="width:16px;height:18px;border-radius:99px;border:1px solid rgba(52,211,153,.6);background:#0f172a;display:flex;align-items:center;justify-content:center;">
+                  <span class="spin-slow" style="display:block;width:2px;height:11px;background:#34D399;"></span>
+                </div>
+              </div>
+              <div class="twin-sign ${isStrobe?'strobe-anim':''}" style="width:${size}px;height:${size}px;border-color:${col};box-shadow:${isOff?'none':`0 0 ${glow}px rgba(249,115,22,${0.25+vis*0.58}), inset 0 0 ${Math.round(glow*0.45)}px rgba(249,115,22,${0.12+vis*0.3})`};">
+                <svg viewBox="0 0 108 100" style="width:100%;height:100%;padding:5px;opacity:${isOff?.45:Math.max(.3,vis)};">
+                  <polygon points="54,6 102,90 6,90" fill="none" stroke="${col}" stroke-width="4" stroke-linejoin="round"/>
+                  ${signGlyphSVG(s.type, col)}
+                </svg>
+                ${s.ledFault?`<div style="position:absolute;inset:0;background:rgba(127,29,29,.68);border-radius:10px;display:flex;align-items:center;justify-content:center;"><span class="mono" style="background:#DC2626;color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;">LED OPEN 0mA</span></div>`:''}
+                ${s.mode==='rebooting'?`<div style="position:absolute;inset:0;background:rgba(2,6,23,.82);border-radius:10px;display:flex;align-items:center;justify-content:center;"><span class="mono" style="color:#22D3EE;font-size:10px;font-weight:700;">REBOOTING...</span></div>`:''}
+              </div>
+              <div class="twin-pole"></div>
+            </div>
+            <div class="twin-road"></div>
+          </div>`;
+      }
+
+      function renderEnergyFlowSVG(s) {
+        const net = s.t.solar + s.t.wind - s.t.load;
+        return `
+          <div style="border:1px solid var(--border);background:var(--bg-inset);border-radius:12px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="section-label" style="font-size:10px;">Hybrid Energy Flow</span>
+              <span class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:${net>=0?'rgba(16,185,129,.15)':'rgba(245,158,11,.15)'};color:${net>=0?'#10B981':'#F59E0B'};">${net>=0?'+':''}${net.toFixed(1)}W ${net>=0?'Charging':'Discharging'}</span>
+            </div>
+            <svg viewBox="0 0 360 108" style="width:100%;height:auto;">
+              <path d="M84 27 C120 27,120 54,148 54" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="6 6" class="${s.t.solar>0.2?'flow-dash':''}" opacity="${s.t.solar>0.2?1:.25}"/>
+              <path d="M84 81 C120 81,120 54,148 54" fill="none" stroke="#06B6D4" stroke-width="2.5" stroke-dasharray="6 6" class="${s.t.wind>0.2?'flow-dash':''}" opacity="${s.t.wind>0.2?1:.25}"/>
+              <path d="M214 54 L274 54" fill="none" stroke="#F97316" stroke-width="2.5" stroke-dasharray="6 6" class="${s.t.load>0.2?'flow-dash':''}" opacity="${s.t.load>0.2?1:.25}"/>
+              <rect x="6" y="9" width="78" height="36" rx="8" fill="#111827" stroke="#F59E0B" stroke-opacity=".7"/>
+              <text x="45" y="23" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-weight="600">SOLAR PV</text>
+              <text x="45" y="38" text-anchor="middle" fill="#FBBF24" font-size="11.5" font-family="JetBrains Mono,monospace" font-weight="700">${s.t.solar.toFixed(1)}W</text>
+              <rect x="6" y="63" width="78" height="36" rx="8" fill="#111827" stroke="#06B6D4" stroke-opacity=".7"/>
+              <text x="45" y="77" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-weight="600">MICRO-VAWT</text>
+              <text x="45" y="92" text-anchor="middle" fill="#22D3EE" font-size="11.5" font-family="JetBrains Mono,monospace" font-weight="700">${s.t.wind.toFixed(1)}W</text>
+              <rect x="148" y="26" width="66" height="56" rx="10" fill="#111827" stroke="${s.t.soc<20?'#EF4444':'#10B981'}" stroke-width="1.6"/>
+              <text x="181" y="43" text-anchor="middle" fill="#94A3B8" font-size="7.8" font-weight="700">2S LiFePO4</text>
+              <text x="181" y="61" text-anchor="middle" fill="${s.t.soc<20?'#F87171':'#34D399'}" font-size="13.5" font-family="JetBrains Mono,monospace" font-weight="800">${Math.round(s.t.soc)}%</text>
+              <text x="181" y="74" text-anchor="middle" fill="#CBD5E1" font-size="8.5" font-family="JetBrains Mono,monospace">${s.t.v.toFixed(2)}V</text>
+              <rect x="274" y="32" width="80" height="44" rx="8" fill="#111827" stroke="#F97316" stroke-opacity=".75"/>
+              <text x="314" y="49" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-weight="600">LED + ESP32</text>
+              <text x="314" y="66" text-anchor="middle" fill="#FB923C" font-size="11.5" font-family="JetBrains Mono,monospace" font-weight="700">${s.t.load.toFixed(1)}W</text>
+            </svg>
+          </div>`;
+      }
+
+      function visibleSigns() {
+        const q = ui.search.trim().toLowerCase();
+        return state.signs.filter(s => {
+          if (ui.corridor !== 'All' && s.corridor !== ui.corridor) return false;
+          if (!q) return true;
+          return s.id.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.corridor.toLowerCase().includes(q) || s.label.toLowerCase().includes(q);
+        });
+      }
+
+      function renderNavAndHeader() {
+        const total = state.signs.length;
+        const healthy = state.signs.filter(s => s.status === 'healthy').length;
+        const lowBatt = state.signs.filter(s => s.status === 'low-battery').length;
+        const damaged = state.signs.filter(s => s.status === 'damaged').length;
+
+        document.getElementById('navList').innerHTML = NAV_ITEMS.map(item => `
+          <button class="nav-btn ${ui.tab===item.id?'active':''}" data-nav="${item.id}" title="${item.label}">
+            ${item.icon}
+            <span class="hide-collapsed">${item.label}</span>
+            ${item.id==='triage' && (damaged+lowBatt>0) ? `<span class="nav-badge mono">${damaged+lowBatt}</span>`:''}
+          </button>`).join('');
+        document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+          ui.tab = b.dataset.nav;
+          closeMobileMenu();
+          render();
+        });
+
+        document.getElementById('corridorPills').innerHTML = CORRIDORS.map(c =>
+          `<button class="pill-btn ${ui.corridor===c?'active':''}" data-cor="${c}">${c}</button>`).join('');
+        document.querySelectorAll('[data-cor]').forEach(b => b.onclick = () => { ui.corridor = b.dataset.cor; render(); });
+        document.getElementById('corridorSelect').value = ui.corridor;
+
+        document.getElementById('kpiRow').innerHTML = `
+          <div class="kpi-pill"><span class="kpi-label">Total Signs:</span><span class="kpi-val mono">${total}</span></div>
+          <div class="kpi-pill emerald"><span class="kpi-label">Online & Healthy:</span><span class="kpi-val mono">${healthy}</span></div>
+          <div class="kpi-pill amber"><span class="kpi-label">Low Battery:</span><span class="kpi-val mono">${lowBatt}</span></div>
+          <div class="kpi-pill red"><span class="kpi-label">Damaged / Tilted:</span><span class="kpi-val mono">${damaged}</span></div>
+          <div class="kpi-pill cyan"><span class="kpi-label">Grid Power Saved:</span><span class="kpi-val mono">${state.kwh.toFixed(1)} kWh</span></div>
+          <div class="kpi-pill orange"><span class="kpi-label">Diesel Cost Saved:</span><span class="kpi-val mono">${fmtINR(state.inr)}</span></div>
+        `;
+
+        document.getElementById('floatSimWrap').style.display = ui.tab === 'simulator' ? 'none' : 'block';
+        document.getElementById('floatSimDot').style.display = state.env.override ? 'inline-block' : 'none';
+      }
+
+      function renderOverview() {
+        const list = visibleSigns();
+        const totalSolar = state.signs.reduce((a,s)=>a+s.t.solar,0);
+        const totalWind = state.signs.reduce((a,s)=>a+s.t.wind,0);
+        const avgAuto = state.signs.reduce((a,s)=>a+s.t.autoD,0)/state.signs.length;
+        const activeInc = state.incidents.filter(i => i.stage < 5);
+
+        const cities = [
+          ['BENGALURU',890,80,true],['Ramanagara',806,192,false],['Mandya',486,258,false],['Srirangapatna',398,278,false],
+          ['MYSURU HUB',366,364,true],['Nanjangud',482,396,false],['Gundlupet',562,512,false],['Hunsur',254,344,false],
+          ['Kushalnagar',204,212,false],['MADIKERI GHAT',112,126,true]
+        ];
+        const corLit = c => ui.corridor === 'All' || ui.corridor === c;
+
+        const mapSVG = `
+          <svg id="corridorSvg" viewBox="0 0 1000 560" style="width:100%;height:100%;cursor:grab;">
+            <defs>
+              <radialGradient id="gGhat" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#06B6D4" stop-opacity=".15"/><stop offset="100%" stop-color="#06B6D4" stop-opacity="0"/></radialGradient>
+              <radialGradient id="gFor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#10B981" stop-opacity=".15"/><stop offset="100%" stop-color="#10B981" stop-opacity="0"/></radialGradient>
+            </defs>
+            <g id="mapTransform" transform="translate(${ui.mapPan.x},${ui.mapPan.y}) scale(${ui.mapZoom})" style="transform-origin:500px 280px;">
+              <ellipse cx="185" cy="210" rx="185" ry="145" fill="url(#gGhat)"/>
+              <ellipse cx="480" cy="465" rx="165" ry="100" fill="url(#gFor)"/>
+              <text x="58" y="318" fill="rgba(34,211,238,.34)" font-size="9.5" font-family="JetBrains Mono,monospace" letter-spacing="1.8">WESTERN GHATS FOG ZONE</text>
+              <text x="546" y="452" fill="rgba(52,211,153,.32)" font-size="9.5" font-family="JetBrains Mono,monospace" letter-spacing="1.8">BANDIPUR CORRIDOR</text>
+
+              <g opacity="${corLit('NH-275 Mysuru')?1:.22}">
+                <path d="M915 96 L848 122 C805 142 785 164 752 184 C718 206 696 226 668 242 C634 260 608 270 576 276 C540 282 515 288 486 292 C454 297 430 304 406 314 L388 334" fill="none" stroke="#1E293B" stroke-width="14" stroke-linecap="round"/>
+                <path d="M915 96 L848 122 C805 142 785 164 752 184 C718 206 696 226 668 242 C634 260 608 270 576 276 C540 282 515 288 486 292 C454 297 430 304 406 314 L388 334" fill="none" stroke="#F97316" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round" opacity=".76"/>
+                <text x="615" y="192" fill="#FDBA74" font-size="11" font-weight="700" font-family="JetBrains Mono,monospace" transform="rotate(-24 615 192)">NH-275 EXPRESSWAY</text>
+              </g>
+              <g opacity="${corLit('SH-17 Ghat')?1:.22}">
+                <path d="M388 334 C356 322 330 318 304 312 C266 302 238 278 204 244 C172 212 146 184 112 162 L84 148" fill="none" stroke="#1E293B" stroke-width="12" stroke-linecap="round"/>
+                <path d="M388 334 C356 322 330 318 304 312 C266 302 238 278 204 244 C172 212 146 184 112 162 L84 148" fill="none" stroke="#06B6D4" stroke-width="2.8" stroke-dasharray="8 6" stroke-linecap="round" opacity=".82"/>
+                <text x="155" y="268" fill="#67E8F9" font-size="10.5" font-weight="700" font-family="JetBrains Mono,monospace" transform="rotate(36 155 268)">SH-17 GHAT</text>
+              </g>
+              <g opacity="${corLit('NH-766')?1:.22}">
+                <path d="M388 334 C404 356 414 374 424 392 C436 414 446 435 454 456 C468 478 486 496 504 508 L528 530" fill="none" stroke="#1E293B" stroke-width="12" stroke-linecap="round"/>
+                <path d="M388 334 C404 356 414 374 424 392 C436 414 446 435 454 456 C468 478 486 496 504 508 L528 530" fill="none" stroke="#10B981" stroke-width="2.8" stroke-dasharray="8 6" stroke-linecap="round" opacity=".78"/>
+                <text x="352" y="458" fill="#6EE7B7" font-size="10.5" font-weight="700" font-family="JetBrains Mono,monospace" transform="rotate(62 352 458)">NH-766</text>
+              </g>
+
+              ${cities.map(([n,x,y,p])=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${p?'#F1F5F9':'#94A3B8'}" font-size="${p?11.5:9.5}" font-weight="${p?800:600}" letter-spacing="${p?1:0.3}" opacity="${p?.92:.7}">${n}</text>`).join('')}
+
+              ${list.map(s => {
+                const col = stColor(s.status);
+                const sel = s.id === ui.selectedId;
+                return `
+                  <g data-pin="${s.id}" transform="translate(${s.pos[0]},${s.pos[1]})" style="cursor:pointer;">
+                    ${(s.status==='damaged'||sel)?`<circle r="16" fill="${col}" fill-opacity=".3" style="transform-box:fill-box;transform-origin:center;animation:pulseRing 1.6s ease-out infinite;"/>`:''}
+                    <circle class="pin-halo" r="${sel?13:10}" fill="${col}" fill-opacity=".24" stroke="${sel?'#FFFFFF':col}" stroke-width="${sel?2.5:1.6}"/>
+                    <circle class="pin-core" r="5" fill="${col}"/>
+                    <g transform="translate(0,22)" style="pointer-events:none;">
+                      <rect class="pin-tag-bg" x="-33" y="-9" width="66" height="15" rx="4" fill="rgba(9,13,22,.92)" stroke="${col}" stroke-opacity="${sel?1:.65}"/>
+                      <text text-anchor="middle" y="2" fill="#F8FAFC" font-size="7.5" font-family="JetBrains Mono,monospace" font-weight="700">${s.id.replace('EV-','')}</text>
+                    </g>
+                  </g>`;
+              }).join('')}
+            </g>
+          </svg>`;
+
+        return `
+          <div class="grid-overview">
+            <section class="card" style="overflow:hidden;">
+              <div class="map-head">
+                <div>
+                  <div class="map-title">Highway Corridor Digital Map</div>
+                  <div class="map-sub">NH-275 Bengaluru–Mysuru • SH-17 Ghat • NH-766 — Click any pin for Digital Twin</div>
+                </div>
+                <div class="map-actions">
+                  <button class="act-chip orange" data-bulk="force-100">⚡ Force 100%</button>
+                  <button class="act-chip red" data-bulk="strobe">🌩 Storm Strobe</button>
+                  <button class="act-chip emerald" data-bulk="auto">↺ Auto Mode</button>
+                </div>
+              </div>
+              <div id="mapViewport" class="map-viewport">
+                ${mapSVG}
+                <div id="mapHover" class="map-hover-card"></div>
+                <div class="map-zoom-controls">
+                  <button class="map-zbtn" id="zIn">+</button>
+                  <button class="map-zbtn" id="zOut">−</button>
+                  <button class="map-zbtn" id="zReset" title="Reset view">↺</button>
+                </div>
+                <div class="map-legend">
+                  <span class="leg-item"><span class="leg-dot" style="background:#10B981;"></span>Optimal</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#F59E0B;"></span>Eco / Low Batt</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#EF4444;box-shadow:0 0 8px #EF4444;"></span>Damaged / Fault</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#64748B;"></span>Maintenance</span>
+                </div>
+              </div>
+            </section>
+
+            <div style="display:flex;flex-direction:column;gap:16px;">
+              <section class="card pad">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="section-label">Hybrid Fleet Generation</span>
+                  <span class="mono" style="font-size:10px;font-weight:700;color:#10B981;">● 100% Off-Grid</span>
+                </div>
+                <div class="energy-grid-3">
+                  <div class="stat-mini amber"><div style="font-size:11px;color:#FBBF24;">☀ Solar</div><div id="ovSolar" class="stat-mini-val mono" style="color:#F59E0B;">${totalSolar.toFixed(1)}W</div><div class="stat-mini-sub">12× 20W PV</div></div>
+                  <div class="stat-mini cyan"><div style="font-size:11px;color:#22D3EE;">༄ Wind</div><div id="ovWind" class="stat-mini-val mono" style="color:#06B6D4;">${totalWind.toFixed(1)}W</div><div class="stat-mini-sub">Micro-VAWT</div></div>
+                  <div class="stat-mini emerald"><div style="font-size:11px;color:#34D399;">▮ Autonomy</div><div id="ovAuto" class="stat-mini-val mono" style="color:#10B981;">${avgAuto.toFixed(1)}d</div><div class="stat-mini-sub">Monsoon avg</div></div>
+                </div>
+              </section>
+
+              <section class="card pad" style="flex:1;display:flex;flex-direction:column;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span class="section-label" style="color:#EF4444;">▲ Active Fault Queue (${activeInc.length})</span>
+                  <button id="goTriageBtn" style="border:none;background:transparent;color:#F97316;font-size:11px;font-weight:700;">Open Pipeline ›</button>
+                </div>
+                <div style="max-height:290px;overflow-y:auto;margin-top:4px;">
+                  ${activeInc.length===0?`<div style="margin-top:12px;padding:24px;text-align:center;border-radius:11px;border:1px solid rgba(16,185,129,.3);background:rgba(16,185,129,.08);color:#10B981;font-size:12px;font-weight:700;">All 12 signboards operating nominally</div>`:
+                  activeInc.map(inc => `
+                    <button class="fault-item ${inc.severity==='warning'?'warning':''}" data-inspect="${inc.signId}">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span class="mono" style="font-size:12px;font-weight:800;">${inc.signId}</span>
+                        <span class="mono" style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(0,0,0,.3);color:#fff;">STAGE ${inc.stage}/5</span>
+                      </div>
+                      <div style="font-size:11px;font-weight:600;margin-top:2px;">${inc.faultType} — ${inc.signName}</div>
+                      <div class="mono" style="font-size:9.5px;color:var(--text-muted);margin-top:2px;">${inc.reading} • ${inc.tech}</div>
+                    </button>`).join('')}
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div class="grid-bottom">
+            <section class="card pad">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="section-label">Quick Pole Telemetry (${list.length})</span>
+                <button id="goSignsBtn" style="border:none;background:transparent;color:#F97316;font-size:11px;font-weight:700;">View Grid / Table ›</button>
+              </div>
+              <div class="quick-poles">
+                ${list.map(s=>`
+                  <button class="qp-card" data-inspect="${s.id}" data-qp="${s.id}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="mono" style="font-size:11px;font-weight:700;">${s.id.replace('EV-','')}</span>
+                      <span class="qp-dot" style="width:8px;height:8px;border-radius:99px;background:${stColor(s.status)};"></span>
+                    </div>
+                    <div class="qp-st" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${stLabel(s.status)}</div>
+                    <div class="mono" style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;margin-top:6px;">
+                      <span class="qp-soc" style="color:#10B981;">${Math.round(s.t.soc)}%</span>
+                      <span class="qp-br" style="color:#F97316;">${s.t.br}%</span>
+                      <span class="qp-tilt" style="color:${Math.abs(s.t.tilt)>15?'#EF4444':'#06B6D4'};">${s.t.tilt.toFixed(1)}°</span>
+                    </div>
+                  </button>`).join('')}
+              </div>
+            </section>
+
+            <section class="card pad">
+              <span class="section-label">Recent Command & Fault Log</span>
+              <div class="log-list">
+                ${state.logs.slice(0,8).map(l=>`
+                  <div class="log-item">
+                    <div style="display:flex;justify-content:space-between;">
+                      <span class="mono" style="font-weight:700;color:#F97316;">${l.target}</span>
+                      <span class="mono" style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;background:${l.status==='ALERT'?'rgba(239,68,68,.2)':l.status==='ACK'?'rgba(16,185,129,.2)':'rgba(6,182,212,.2)'};color:${l.status==='ALERT'?'#F87171':l.status==='ACK'?'#34D399':'#22D3EE'};">${l.status}</span>
+                    </div>
+                    <div style="color:var(--text-muted);margin-top:2px;">${l.action}</div>
+                  </div>`).join('')}
+              </div>
+            </section>
+          </div>`;
+      }
+
+      function renderSignboards() {
+        const list = visibleSigns().filter(s => ui.statusFilter === 'all' || s.status === ui.statusFilter);
+        const toolbar = `
+          <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${['all','healthy','low-battery','damaged','maintenance'].map(st=>`
+                <button class="pill-btn ${ui.statusFilter===st?'active':''}" style="border:1px solid var(--border);padding:6px 11px;border-radius:8px;" data-sf="${st}">${st==='all'?'All Status':stLabel(st)}</button>`).join('')}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="pill-btn ${ui.boardView==='grid'?'active':''}" style="border:1px solid var(--border);padding:6px 11px;border-radius:8px;" data-bv="grid">⊞ Grid</button>
+              <button class="pill-btn ${ui.boardView==='table'?'active':''}" style="border:1px solid var(--border);padding:6px 11px;border-radius:8px;" data-bv="table">☰ Table</button>
+            </div>
+          </div>`;
+
+        if (ui.boardView === 'grid') {
+          return toolbar + `<div class="grid-cards">${list.map(s=>`
+            <div class="card pad" style="display:flex;flex-direction:column;gap:10px;cursor:pointer;" data-inspect="${s.id}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;">
+                  <div class="mono" style="font-size:13.5px;font-weight:800;">${s.id}</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${s.name}</div>
+                </div>
+                <span class="status-badge st-${s.status}">${stLabel(s.status)}</span>
+              </div>
+              ${renderTwinHTML(s, true)}
+              <div class="energy-grid-3" style="margin-top:0;">
+                <div class="stat-mini" style="padding:7px;"><div style="font-size:9px;color:var(--text-dim);">2S LiFePO4</div><div class="mono" style="font-size:11px;font-weight:700;color:${s.t.soc<s.c.lowBatt?'#F59E0B':'#10B981'};">${Math.round(s.t.soc)}% (${s.t.v.toFixed(1)}V)</div></div>
+                <div class="stat-mini" style="padding:7px;"><div style="font-size:9px;color:var(--text-dim);">Solar+Wind</div><div class="mono" style="font-size:11px;font-weight:700;color:#06B6D4;">${(s.t.solar+s.t.wind).toFixed(1)}W</div></div>
+                <div class="stat-mini" style="padding:7px;"><div style="font-size:9px;color:var(--text-dim);">MPU Tilt</div><div class="mono" style="font-size:11px;font-weight:700;color:${Math.abs(s.t.tilt)>15?'#EF4444':'var(--text)'};">${s.t.tilt.toFixed(1)}°</div></div>
+              </div>
+              <div class="mono" style="font-size:10.5px;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:8px;">
+                <span>📍 ${s.corridor} • km ${s.km}</span>
+                <span style="color:#F97316;font-weight:700;">Inspect ›</span>
+              </div>
+            </div>`).join('')}</div>`;
+        }
+
+        return toolbar + `<div class="card" style="overflow:hidden;"><div class="table-wrap"><table>
+          <thead><tr><th>Pole ID / Location</th><th>Corridor</th><th>Status</th><th>Battery</th><th>Solar / Wind</th><th>Output / LED</th><th>Radar / Rain</th><th>Tilt</th><th>Actions</th></tr></thead>
+          <tbody>${list.map(s=>`
+            <tr data-inspect="${s.id}">
+              <td><div class="mono" style="font-weight:800;">${s.id}</div><div style="font-size:10.5px;color:var(--text-muted);">${s.name}</div></td>
+              <td class="mono" style="font-size:11px;">${s.corridor}<div style="font-size:10px;color:var(--text-dim);">km ${s.km}</div></td>
+              <td><span class="status-badge st-${s.status}">${stLabel(s.status)}</span></td>
+              <td class="mono"><span style="font-weight:700;color:${s.t.soc<s.c.lowBatt?'#F59E0B':'#10B981'};">${s.t.soc.toFixed(1)}%</span><div style="font-size:10px;color:var(--text-dim);">${s.t.v.toFixed(2)}V • ${s.t.autoD}d</div></td>
+              <td class="mono"><span style="color:#F59E0B;">${s.t.solar}W</span> / <span style="color:#06B6D4;">${s.t.wind}W</span></td>
+              <td class="mono"><span style="color:#F97316;font-weight:700;">${s.t.br}%</span><div style="font-size:10px;color:${s.ledFault?'#EF4444':'var(--text-dim)'};">${s.t.ma} mA</div></td>
+              <td class="mono">${s.t.cars} cars<div style="font-size:10px;color:#38BDF8;">Rain ${s.t.rain}%</div></td>
+              <td class="mono" style="font-weight:700;color:${Math.abs(s.t.tilt)>15?'#EF4444':'var(--text)'};">${s.t.tilt.toFixed(1)}°</td>
+              <td><button class="act-chip orange" data-quick="${s.id}:force-100">100%</button> <button class="act-chip red" data-quick="${s.id}:strobe">Strobe</button></td>
+            </tr>`).join('')}</tbody></table></div></div>`;
+      }
+
+      function renderTriage() {
+        const healthy = state.signs.filter(s => s.status === 'healthy');
+        const options = (healthy.length ? healthy : state.signs).map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+        const head = `
+          <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;">Broken Signage Tracking & 5-Stage Retrieval Pipeline</div>
+              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Auto-flags MPU6050 Tilt &gt; 15° • LED Open-Circuit 0 mA at night • Battery &lt; 15% • Heartbeat Offline &gt; 10m</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <select id="impactTarget" class="icon-btn mono">${options}</select>
+              <button id="simImpactBtn" class="btn-danger">⚡ Simulate Pole Impact / Damage</button>
+              <button class="pill-btn ${ui.triageView==='kanban'?'active':''}" style="border:1px solid var(--border);padding:7px 11px;border-radius:8px;" data-tv="kanban">Kanban</button>
+              <button class="pill-btn ${ui.triageView==='timeline'?'active':''}" style="border:1px solid var(--border);padding:7px 11px;border-radius:8px;" data-tv="timeline">Timeline</button>
+            </div>
+          </div>`;
+
+        if (ui.triageView === 'kanban') {
+          return head + `<div class="kanban">${STAGES.map(st => {
+            const items = state.incidents.filter(i => i.stage === st.s);
+            return `<div class="kanban-col">
+              <div class="kanban-head">
+                <span style="display:flex;align-items:center;gap:6px;"><span class="mono" style="width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;border:1px solid ${st.color};color:${st.color};background:${st.color}1F;">${st.s}</span>${st.short}</span>
+                <span class="mono" style="color:var(--text-muted);">${items.length}</span>
+              </div>
+              ${items.length===0?`<div style="border:1px dashed var(--border);border-radius:10px;padding:24px 8px;text-align:center;font-size:11px;color:var(--text-dim);">No tickets</div>`:
+              items.map(inc => `
+                <div class="inc-card ${inc.stage===5?'done':inc.severity==='critical'?'crit':''}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <button style="border:none;background:transparent;color:#F97316;font-weight:800;font-size:12px;" class="mono" data-inspect="${inc.signId}">${inc.signId}</button>
+                    <span class="mono" style="font-size:9px;color:var(--text-dim);">${inc.id}</span>
+                  </div>
+                  <div style="font-weight:700;">${inc.faultType}</div>
+                  <div class="mono" style="font-size:10px;color:var(--text-muted);">${inc.reading}</div>
+                  <select class="icon-btn" style="width:100%;font-size:10px;padding:4px 6px;" data-tech="${inc.id}">
+                    ${TECHS.map(t=>`<option value="${t}" ${inc.tech===t?'selected':''}>${t}</option>`).join('')}
+                  </select>
+                  <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                    ${SPARES.slice(0,4).map(sp=>`<label style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:var(--text-muted);cursor:pointer;"><input type="checkbox" style="accent-color:#F97316;" data-spare="${inc.id}|${sp}" ${inc.spares.includes(sp)?'checked':''}/>${sp.split(' ')[0]} ${sp.split(' ')[1]||''}</label>`).join('')}
+                  </div>
+                  ${inc.stage<4?`<button class="btn-outline" style="width:100%;justify-content:center;border-color:rgba(249,115,22,.45);color:#F97316;" data-adv="${inc.id}">Advance to Stage ${inc.stage+1} ›</button>`:
+                    inc.stage===4?`<button class="btn-emerald" style="width:100%;" data-restore="${inc.id}">✓ Verify & Restore Online</button>`:
+                    `<div class="mono" style="text-align:center;color:#10B981;font-weight:700;padding:4px;">✓ Restored Online</div>`}
+                </div>`).join('')}
+            </div>`;
+          }).join('')}</div>`;
+        }
+
+        return head + `<div style="display:flex;flex-direction:column;gap:12px;">${state.incidents.map(inc => `
+          <div class="card pad">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <span class="mono" style="color:var(--text-dim);font-size:11px;">${inc.id}</span>
+                <button class="mono" style="border:none;background:transparent;color:#F97316;font-weight:800;font-size:13.5px;margin-left:8px;" data-inspect="${inc.signId}">${inc.signId}</button>
+                <span style="font-weight:700;margin-left:6px;">${inc.signName}</span>
+                <span class="mono" style="margin-left:8px;font-size:10px;padding:2px 8px;border-radius:99px;border:1px solid ${STAGES[inc.stage-1].color};color:${STAGES[inc.stage-1].color};">Stage ${inc.stage}/5</span>
+              </div>
+              ${inc.stage<4?`<button class="btn-primary" data-adv="${inc.id}">Advance Stage ›</button>`:inc.stage===4?`<button class="btn-emerald" data-restore="${inc.id}">✓ Verify & Restore Online</button>`:`<span style="color:#10B981;font-weight:700;font-size:12px;">✓ Restored</span>`}
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);margin-top:6px;">${inc.faultType}: ${inc.reading} • Tech: ${inc.tech}${inc.spares.length?` • Parts: ${inc.spares.join(', ')}`:''}</div>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px;">${STAGES.map(st=>`<div style="height:6px;border-radius:99px;background:${st.s<=inc.stage?'#F97316':'var(--border)'};"></div>`).join('')}</div>
+            <div style="margin-top:10px;border-left:2px solid var(--border);padding-left:10px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">
+              ${inc.history.map(h=>`<div class="mono">${h}</div>`).join('')}
+            </div>
+          </div>`).join('')}</div>`;
+      }
+
+      function renderAnalytics() {
+        const avgSolar = state.signs.reduce((a,s)=>a+s.t.solar,0)/state.signs.length;
+        const avgWind = state.signs.reduce((a,s)=>a+s.t.wind,0)/state.signs.length;
+        const avgAuto = state.signs.reduce((a,s)=>a+s.t.autoD,0)/state.signs.length;
+
+        const base24 = [
+          ['00',0,6.2,4.8],['02',0,5.4,4.4],['04',0,6.8,4.6],['06',2.1,7.2,5.2],['08',8.4,5.8,3.1],['10',14.6,4.9,1.6],
+          ['12',17.8,6.4,1.4],['14',16.2,7.9,1.5],['16',10.4,9.2,2.4],['18',3.2,8.5,5.8],['20',0,7.4,6.4],['22',0,6.6,5.5]
+        ].map(([h,so,wi,lo])=>({
+          h, so: +(so * (state.env.override?1-(state.env.rain/100)*0.65:1)).toFixed(1),
+          wi: +(wi * (state.env.override?Math.max(0.3,state.env.wind/28):1)).toFixed(1), lo
+        }));
+
+        const poly = (arr, key, maxY, w=500, h=170, ox=34, oy=14) => arr.map((d,i)=>{
+          const x = ox + (i/(arr.length-1||1))*w;
+          const y = oy + h - (d[key]/maxY)*h;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+
+        const streamPts = state.stream;
+        const maxStream = 20;
+
+        const corBal = ['NH-275 Mysuru','SH-17 Ghat','NH-766'].map(c => {
+          const g = state.signs.filter(s => s.corridor === c);
+          const so = +g.reduce((a,s)=>a+s.t.solar,0).toFixed(1);
+          const wi = +g.reduce((a,s)=>a+s.t.wind,0).toFixed(1);
+          const lo = +g.reduce((a,s)=>a+s.t.load,0).toFixed(1);
+          return { c, so, wi, lo, net: +(so + wi - lo).toFixed(1), tot: Math.max(1, so + wi) };
+        });
+
+        return `
+          <div class="grid-4" style="margin-bottom:16px;">
+            <div class="card pad"><div class="section-label">Avg Solar PV / Pole</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#F59E0B;">${avgSolar.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-muted);">20W Mono-PERC array</div></div>
+            <div class="card pad"><div class="section-label">Avg Micro-VAWT / Pole</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#06B6D4;">${avgWind.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-muted);">Slipstream + natural wind</div></div>
+            <div class="card pad"><div class="section-label">Mean Monsoon Autonomy</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#10B981;">${avgAuto.toFixed(1)} d</div><div style="font-size:11px;color:var(--text-muted);">2S LiFePO4 76.8 Wh</div></div>
+            <div class="card pad"><div class="section-label">CO₂ Offset Saved</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#F97316;">${(state.kwh*0.82).toFixed(1)} kg</div><div style="font-size:11px;color:var(--text-muted);">${fmtINR(state.inr)} diesel avoided</div></div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card pad">
+              <div style="font-size:14px;font-weight:800;">24-Hour Hybrid Harvesting Profile</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Solar PV (amber) vs. Micro-VAWT Wind (cyan) vs. Load (dashed orange)</div>
+              <svg viewBox="0 0 560 212" style="width:100%;height:auto;">
+                ${[0,5,10,15,20].map(v=>`<line x1="34" x2="534" y1="${184-(v/20)*170}" y2="${184-(v/20)*170}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${187-(v/20)*170}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}W</text>`).join('')}
+                <polygon points="34,184 ${poly(base24,'so',20)} 534,184" fill="rgba(245,158,11,.22)"/>
+                <polyline points="${poly(base24,'so',20)}" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
+                <polygon points="34,184 ${poly(base24,'wi',20)} 534,184" fill="rgba(6,182,212,.2)"/>
+                <polyline points="${poly(base24,'wi',20)}" fill="none" stroke="#06B6D4" stroke-width="2.5"/>
+                <polyline points="${poly(base24,'lo',20)}" fill="none" stroke="#F97316" stroke-width="2" stroke-dasharray="5 4"/>
+                ${base24.map((d,i)=>`<text x="${34+(i/11)*500}" y="202" text-anchor="middle" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${d.h}:00</text>`).join('')}
+              </svg>
+            </div>
+
+            <div class="card pad">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div><div style="font-size:14px;font-weight:800;">Live Rolling Power Stream</div><div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Fleet average updating every 2 seconds</div></div>
+                <span class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,.15);color:#10B981;">● LIVE</span>
+              </div>
+              <svg viewBox="0 0 560 212" style="width:100%;height:auto;">
+                ${[0,5,10,15,20].map(v=>`<line x1="34" x2="534" y1="${184-(v/maxStream)*170}" y2="${184-(v/maxStream)*170}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${187-(v/maxStream)*170}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}W</text>`).join('')}
+                <polyline points="${poly(streamPts,'solar',maxStream)}" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
+                <polyline points="${poly(streamPts,'wind',maxStream)}" fill="none" stroke="#06B6D4" stroke-width="2.5"/>
+                <polyline points="${poly(streamPts,'load',maxStream)}" fill="none" stroke="#F97316" stroke-width="2.2"/>
+                <text x="34" y="202" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${streamPts[0]?.label||''}</text>
+                <text x="534" y="202" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${streamPts[streamPts.length-1]?.label||''}</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="grid-bottom" style="margin-top:0;">
+            <div class="card pad">
+              <div style="font-size:14px;font-weight:800;">Estimated Monsoon Autonomy by Signboard (Days)</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">Emerald = Optimal • Amber = Low Battery • Crimson = Fault / Damaged</div>
+              <svg viewBox="0 0 900 210" style="width:100%;height:auto;">
+                ${[0,3,6,9].map(v=>`<line x1="34" x2="884" y1="${176-(v/10)*156}" y2="${176-(v/10)*156}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${179-(v/10)*156}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}d</text>`).join('')}
+                ${state.signs.map((s,i)=>{
+                  const bw = 50; const x = 44 + i * 70;
+                  const bh = Math.min(156, (s.t.autoD / 10) * 156);
+                  const y = 176 - bh;
+                  const c = stColor(s.status);
+                  return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${c}" fill-opacity=".86"/><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" fill="${c}" font-size="10" font-family="JetBrains Mono,monospace" font-weight="700">${s.t.autoD}d</text><text x="${x+bw/2}" y="194" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-family="JetBrains Mono,monospace">${s.id.replace('EV-','')}</text>`;
+                }).join('')}
+              </svg>
+            </div>
+            <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <div style="font-size:14px;font-weight:800;">Corridor Harvest Balance</div>
+                <div style="font-size:11px;color:var(--text-muted);">Live Solar + Wind generation vs. LED load</div>
+              </div>
+              ${corBal.map(r=>`
+                <div class="stat-mini">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+                    <span>${r.c}</span>
+                    <span class="mono" style="color:${r.net>=0?'#10B981':'#F59E0B'};">${r.net>=0?'+':''}${r.net}W</span>
+                  </div>
+                  <div class="mono" style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:4px;">
+                    <span>Solar ${r.so}W</span><span>Wind ${r.wi}W</span><span>Load ${r.lo}W</span>
+                  </div>
+                  <div style="height:7px;border-radius:99px;background:var(--border);overflow:hidden;display:flex;margin-top:6px;">
+                    <div style="background:#F59E0B;width:${Math.min(100,(r.so/r.tot)*100).toFixed(0)}%;"></div>
+                    <div style="background:#06B6D4;width:${Math.min(100,(r.wi/r.tot)*100).toFixed(0)}%;"></div>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      function renderSimulatorHTML(compact=false) {
+        const opts = state.signs.map(s=>`<option value="${s.id}" ${ui.simTarget===s.id?'selected':''}>${s.id} — ${s.name}</option>`).join('');
+        return `
+          ${compact?`<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12.5px;font-weight:800;">⚡ Live Field Simulator</span><button id="closeFloatSim" style="border:none;background:transparent;color:var(--text-muted);font-size:16px;">✕</button></div>`:`
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;">
+            <div>
+              <div style="font-size:15.5px;font-weight:800;">Interactive Hardware & Weather Simulator</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">Test Solar PV, Micro-VAWT Wind, YL-83 Monsoon Rain, RCWL-0516 Radar & MPU6050 Impact alerts live</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="mono sim-mode-badge" style="font-size:10px;font-weight:700;padding:4px 9px;border-radius:99px;background:${state.env.override?'rgba(249,115,22,.2)':'rgba(16,185,129,.15)'};color:${state.env.override?'#F97316':'#10B981'};">${state.env.override?'SIM OVERRIDE ACTIVE':'LIVE AUTO FEED'}</span>
+              <button class="btn-outline" data-reset-env="1">↺ Reset Env</button>
+            </div>
+          </div>`}
+          <div style="display:grid;grid-template-columns:${compact?'1fr':'repeat(2,minmax(0,1fr))'};gap:10px;">
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;"><span>☀ Time of Day (Sun)</span><span class="mono env-val" style="color:#F59E0B;">${fmtHour(state.env.hour)} hrs</span></div><input type="range" class="ev-slider amber" min="0" max="24" step="0.5" value="${state.env.hour}" data-env="hour"/></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;"><span>🌧 Monsoon Rain / Fog</span><span class="mono env-val" style="color:#06B6D4;">${Math.round(state.env.rain)}%</span></div><input type="range" class="ev-slider cyan" min="0" max="100" step="1" value="${state.env.rain}" data-env="rain"/></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;"><span>༄ Wind / Slipstream</span><span class="mono env-val" style="color:#10B981;">${Math.round(state.env.wind)} km/h</span></div><input type="range" class="ev-slider emerald" min="0" max="90" step="1" value="${state.env.wind}" data-env="wind"/></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;"><span>▮ Battery Drain Stress</span><span class="mono env-val" style="color:#F97316;">${Math.round(state.env.drain)}%</span></div><input type="range" class="ev-slider" min="0" max="100" step="5" value="${state.env.drain}" data-env="drain"/></div>
+          </div>
+          <div class="stat-mini" style="margin-top:4px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+              <span class="section-label" style="font-size:10px;">Target Signboard</span>
+              <select class="icon-btn mono" style="font-size:11px;padding:4px 8px;" data-sim-target="1">${opts}</select>
+            </div>
+            <div style="display:grid;grid-template-columns:${compact?'1fr':'repeat(3,1fr)'};gap:7px;">
+              <button class="act-chip orange" style="justify-content:center;padding:8px;" data-trig-car="1">🚗 Trigger Passing Vehicle</button>
+              <button class="act-chip red" style="justify-content:center;padding:8px;" data-trig-impact="1">💥 Simulate Pole Collision</button>
+              <button class="act-chip" style="justify-content:center;padding:8px;border-color:rgba(249,115,22,.4);color:#F97316;" data-trig-led="1">💡 Simulate LED Fault</button>
+            </div>
+          </div>
+          ${compact?`<button class="btn-outline" style="width:100%;justify-content:center;" data-reset-env="1">↺ Reset Environment to Auto</button>`:''}`;
+      }
+
+      function renderDrawer() {
+        const bd = document.getElementById('drawerBackdrop');
+        const panel = document.getElementById('drawerPanel');
+        const s = state.signs.find(x => x.id === ui.selectedId);
+        if (!s) { bd.classList.remove('open'); return; }
+        bd.classList.add('open');
+        if (!ui.draft || ui.draft.id !== s.id) ui.draft = { id: s.id, ...s.c };
+        const d = ui.draft;
+
+        panel.innerHTML = `
+          <div class="drawer-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="mono" style="font-size:16px;font-weight:800;">${s.id}</span>
+                <span class="status-badge st-${s.status}">${stLabel(s.status)}</span>
+              </div>
+              <div style="font-size:13px;font-weight:600;margin-top:2px;">${s.name}</div>
+              <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">📍 ${s.gps[0].toFixed(4)}°N, ${s.gps[1].toFixed(4)}°E • ${s.corridor} • km ${s.km}</div>
+            </div>
+            <button id="closeDrawerBtn" class="icon-btn">✕</button>
+          </div>
+          <div class="drawer-body">
+            ${s.fault?`<div style="padding:10px 12px;border-radius:11px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.12);font-size:11.5px;color:var(--danger-text);"><strong>ACTIVE ANOMALY:</strong> ${s.fault}</div>`:''}
+            ${renderTwinHTML(s, false)}
+            ${renderEnergyFlowSVG(s)}
+
+            <div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:7px;">
+                <span class="section-label">Instant Remote Controls</span>
+                <span class="mono" style="font-size:10px;color:#06B6D4;">MODE: ${s.mode.toUpperCase()}</span>
+              </div>
+              <div class="ctrl-grid">
+                <button class="ctrl-btn ${s.mode==='force-100'?'active-orange':''}" data-mode="force-100">⚡ Force 100%</button>
+                <button class="ctrl-btn ${s.mode==='strobe'?'active-red':''}" data-mode="strobe">🚨 Emergency Strobe</button>
+                <button class="ctrl-btn ${s.mode==='auto'?'active-emerald':''}" data-mode="auto">● Auto Adaptive</button>
+                <button class="ctrl-btn ${s.mode==='rebooting'?'active-cyan':''}" data-mode="rebooting">↺ ESP32 Reboot</button>
+                <button class="ctrl-btn ${s.mode==='maintenance'?'active-slate':''}" data-mode="maintenance">🔧 Maintenance</button>
+                <button class="ctrl-btn" id="drawerCarBtn">🚗 Test Radar Car</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-label" style="margin-bottom:7px;">Live Sensor Telemetry (2s Refresh)</div>
+              <div class="metric-grid">
+                <div class="metric-tile ${s.t.soc<s.c.lowBatt?'amber':''}"><div style="font-size:10px;color:var(--text-muted);">2S LiFePO4 PACK</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;">${s.t.v.toFixed(2)} V</div><div class="mono" style="font-size:10px;color:var(--text-dim);">SoC ${s.t.soc.toFixed(1)}% • ${s.t.autoD}d</div></div>
+                <div class="metric-tile"><div style="font-size:10px;color:var(--text-muted);">SOLAR / LUX</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;color:#F59E0B;">${s.t.solar.toFixed(1)} W</div><div class="mono" style="font-size:10px;color:var(--text-dim);">${Math.round(s.t.lux)} lux (${s.t.lux<350?'Night':'Day'})</div></div>
+                <div class="metric-tile"><div style="font-size:10px;color:var(--text-muted);">MICRO-VAWT WIND</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;color:#06B6D4;">${s.t.wind.toFixed(1)} W</div><div class="mono" style="font-size:10px;color:var(--text-dim);">Enclosure ${s.t.temp}°C</div></div>
+                <div class="metric-tile ${s.ledFault?'red':''}"><div style="font-size:10px;color:var(--text-muted);">LED STRIP DRAW</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;color:#F97316;">${s.t.ma} mA</div><div class="mono" style="font-size:10px;color:var(--text-dim);">Brightness ${s.t.br}%</div></div>
+                <div class="metric-tile ${s.t.hold>0?'orange':''}"><div style="font-size:10px;color:var(--text-muted);">RCWL-0516 RADAR</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;">${s.t.cars} cars</div><div class="mono" style="font-size:10px;color:${s.t.hold>0?'#F97316':'var(--text-dim)'};">${s.t.hold>0?`BOOST HOLD: ${s.t.hold}s`:'Standby Ready'}</div></div>
+                <div class="metric-tile"><div style="font-size:10px;color:var(--text-muted);">YL-83 RAIN / FOG</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;color:#38BDF8;">${s.t.rain}%</div><div class="mono" style="font-size:10px;color:var(--text-dim);">Sens: ${s.c.rainSens}</div></div>
+                <div class="metric-tile ${Math.abs(s.t.tilt)>15?'red':''}"><div style="font-size:10px;color:var(--text-muted);">MPU6050 TILT / G</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;">${s.t.tilt.toFixed(1)}°</div><div class="mono" style="font-size:10px;color:var(--text-dim);">Vibration ${s.t.g.toFixed(2)} G</div></div>
+                <div class="metric-tile"><div style="font-size:10px;color:var(--text-muted);">ESP32 HEARTBEAT</div><div class="mono" style="font-size:14px;font-weight:800;margin-top:2px;">${s.t.hb}s ago</div><div class="mono" style="font-size:10px;color:var(--text-dim);">${s.t.fw} • ${s.t.rssi} dBm</div></div>
+              </div>
+            </div>
+
+            <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="section-label">Remote Parameter Editor</span>
+                <span class="mono" style="font-size:10px;color:var(--text-dim);">rev.${s.c.rev}</span>
+              </div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Eco Standby Brightness</span><strong class="mono" style="color:#F97316;" id="lblEco">${d.eco}%</strong></div><input type="range" class="ev-slider" min="5" max="50" value="${d.eco}" id="inEco"/></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Vehicle / Fog Boost</span><strong class="mono" style="color:#F59E0B;" id="lblBoost">${d.boost}%</strong></div><input type="range" class="ev-slider amber" min="60" max="100" value="${d.boost}" id="inBoost"/></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Radar Hold Timer</span><strong class="mono" style="color:#06B6D4;" id="lblHold">${d.holdSec}s</strong></div><input type="range" class="ev-slider cyan" min="5" max="60" value="${d.holdSec}" id="inHold"/></div>
+              <div><div style="display:flex;justify-content:space-between;font-size:12px;"><span>Low-Battery Failsafe</span><strong class="mono" style="color:#10B981;" id="lblLow">${d.lowBatt}%</strong></div><input type="range" class="ev-slider emerald" min="10" max="30" value="${d.lowBatt}" id="inLow"/></div>
+              <div>
+                <div style="font-size:12px;margin-bottom:6px;">Rain / Fog Auto-Boost Sensitivity</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                  ${['Low','Medium','High'].map(l=>`<button class="ctrl-btn ${d.rainSens===l?'active-orange':''}" data-rs="${l}">${l}</button>`).join('')}
+                </div>
+              </div>
+              <button id="pushCfgBtn" class="push-btn">⇪ Push Config to ESP32</button>
+            </div>
+            ${s.status!=='damaged'?`<button id="drawerImpactBtn" class="act-chip red" style="width:100%;justify-content:center;padding:10px;">💥 Simulate Pole Impact / Damage on ${s.id}</button>`:''}
+          </div>`;
+
+        document.getElementById('closeDrawerBtn').onclick = () => { ui.selectedId = null; renderDrawer(); };
+        panel.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setSignMode(s.id, b.dataset.mode));
+        document.getElementById('drawerCarBtn').onclick = () => triggerVehicle(s.id);
+        const bindSlider = (id, key, lbl, unit) => {
+          const el = document.getElementById(id);
+          el.oninput = () => { ui.draft[key] = Number(el.value); document.getElementById(lbl).textContent = el.value + unit; };
+        };
+        bindSlider('inEco','eco','lblEco','%');
+        bindSlider('inBoost','boost','lblBoost','%');
+        bindSlider('inHold','holdSec','lblHold','s');
+        bindSlider('inLow','lowBatt','lblLow','%');
+        panel.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => {
+          ui.draft.rainSens = b.dataset.rs;
+          panel.querySelectorAll('[data-rs]').forEach(btn => btn.classList.toggle('active-orange', btn.dataset.rs === ui.draft.rainSens));
+        });
+        document.getElementById('pushCfgBtn').onclick = () => {
+          s.c = { ...s.c, eco: ui.draft.eco, boost: ui.draft.boost, holdSec: ui.draft.holdSec, lowBatt: ui.draft.lowBatt, rainSens: ui.draft.rainSens, rev: s.c.rev + 1 };
+          addLog(s.id, `Pushed Config rev.${s.c.rev} (Eco ${s.c.eco}%, Boost ${s.c.boost}%, Hold ${s.c.holdSec}s)`, 'ACK');
+          saveState();
+          toast(`Config Pushed to ${s.id}`, 'ESP32 ACK received via LoRa/LTE mesh.', 'success');
+          render();
+        };
+        const imp = document.getElementById('drawerImpactBtn');
+        if (imp) imp.onclick = () => simulateImpact(s.id);
+      }
+
+      function setSignMode(id, mode) {
+        const s = state.signs.find(x => x.id === id);
+        if (!s) return;
+        s.mode = mode;
+        if (mode === 'rebooting') s.rebootUntil = Date.now() + 4500;
+        if (mode === 'force-100') s.t.br = 100;
+        else if (mode === 'strobe') s.t.br = 95;
+        else if (mode === 'maintenance' || mode === 'rebooting') s.t.br = 0;
+        const ev = evaluateStatus(s); s.status = ev.status; s.fault = ev.fault;
+        addLog(id, `Remote mode → ${mode.toUpperCase()}`, 'ACK');
+        saveState();
+        toast(`${id}: ${mode.toUpperCase()}`, 'Command acknowledged by field node.', mode==='strobe'?'warning':'success');
+        if (window.EV_ENT && window.EV_ENT.onModeChanged) window.EV_ENT.onModeChanged(id, mode);
+        render();
+      }
+
+      function triggerVehicle(id) {
+        const s = state.signs.find(x => x.id === id);
+        if (!s) return;
+        s.t.cars += 1;
+        s.t.hold = s.c.holdSec;
+        if (!s.ledFault) s.t.br = s.c.boost;
+        s.t.g = +(0.26 + Math.random()*0.25).toFixed(2);
+        addLog(id, `RCWL-0516 radar trigger — Boosted for ${s.c.holdSec}s`, 'INFO');
+        saveState();
+        toast(`Vehicle Detected @ ${id}`, `Boost hold timer set to ${s.c.holdSec}s.`, 'info');
+        render();
+      }
+
+      function simulateImpact(id) {
+        const s = state.signs.find(x => x.id === id);
+        if (!s) return;
+        const tilt = +(22 + Math.random()*14).toFixed(1);
+        const g = +(2.9 + Math.random()*1.4).toFixed(2);
+        s.t.tilt = tilt; s.t.g = g; s.mode = 'strobe'; s.status = 'damaged';
+        s.fault = `MPU6050 Tilt ${tilt}° (>15° limit) — Simulated vehicle impact`;
+        const incId = 'INC-2026-' + Math.floor(100 + Math.random()*899);
+        state.incidents.unshift({
+          id: incId, signId: s.id, signName: s.name, faultType: 'Tilt / Impact', severity: 'critical',
+          reading: `MPU6050 Tilt ${tilt}° | Peak ${g}G`, stage: 1, tech: 'Unassigned', spares: [],
+          history: [`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — Impact spike detected (${tilt}°, ${g}G)`]
+        });
+        addLog(s.id, `CRITICAL IMPACT: Tilt ${tilt}° / ${g}G`, 'ALERT');
+        saveState();
+        toast(`CRITICAL: ${s.id} Pole Impact!`, `MPU6050 ${tilt}° (${g}G). Retrieval ticket ${incId} created.`, 'error');
+        if (window.EV_ENT && window.EV_ENT.onImpact) window.EV_ENT.onImpact(s.id, `MPU6050 Tilt ${tilt}° (${g}G) vehicle impact`);
+        render();
+      }
+
+      function simulateLedFault(id) {
+        const s = state.signs.find(x => x.id === id);
+        if (!s) return;
+        s.ledFault = true; s.t.ma = 0; s.t.br = 0; s.status = 'damaged';
+        s.fault = 'LED Open-Circuit (0 mA draw at night)';
+        state.incidents.unshift({
+          id: 'INC-2026-' + Math.floor(100 + Math.random()*899), signId: s.id, signName: s.name,
+          faultType: 'LED Open-Circuit', severity: 'critical', reading: 'LED Current 0 mA @ night',
+          stage: 1, tech: 'Unassigned', spares: ['Amber LED Matrix Strip (24W)'],
+          history: [`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — LED strip disconnected (0 mA)`]
+        });
+        addLog(s.id, 'CRITICAL: LED Open-Circuit 0 mA detected', 'ALERT');
+        saveState();
+        toast(`LED Fault on ${s.id}`, 'Open-circuit logged in Damage Triage.', 'error');
+        if (window.EV_ENT && window.EV_ENT.onImpact) window.EV_ENT.onImpact(s.id, 'LED Open-Circuit (0 mA night fault)');
+        render();
+      }
+
+      function bindSimulatorControls(root) {
+        const envMeta = {
+          hour: v => `${fmtHour(v)} hrs`,
+          rain: v => `${Math.round(v)}%`,
+          wind: v => `${Math.round(v)} km/h`,
+          drain: v => `${Math.round(v)}%`
+        };
+        root.querySelectorAll('[data-env]').forEach(el => {
+          el.oninput = () => {
+            const key = el.dataset.env;
+            const val = Number(el.value);
+            state.env.override = true;
+            state.env[key] = val;
+            const lbl = el.parentElement?.querySelector('.env-val');
+            if (lbl && envMeta[key]) lbl.textContent = envMeta[key](val);
+            const badge = root.querySelector('.sim-mode-badge');
+            if (badge) {
+              badge.textContent = 'SIM OVERRIDE ACTIVE';
+              badge.style.background = 'rgba(249,115,22,.2)';
+              badge.style.color = '#F97316';
+            }
+            document.getElementById('floatSimDot').style.display = 'inline-block';
+            applyEnvStep(false);
+            saveState();
+            updateLiveInPlace();
+          };
+        });
+        const sel = root.querySelector('[data-sim-target]');
+        if (sel) sel.onchange = () => ui.simTarget = sel.value;
+        root.querySelectorAll('[data-trig-car]').forEach(b => b.onclick = () => triggerVehicle(ui.simTarget));
+        root.querySelectorAll('[data-trig-impact]').forEach(b => b.onclick = () => simulateImpact(ui.simTarget));
+        root.querySelectorAll('[data-trig-led]').forEach(b => b.onclick = () => simulateLedFault(ui.simTarget));
+        root.querySelectorAll('[data-reset-env]').forEach(b => b.onclick = () => {
+          state.env = { override: false, hour: 23.2, rain: 32, wind: 28, drain: 0 };
+          saveState();
+          toast('Simulator Reset', 'Returned to live ambient telemetry feed.', 'info');
+          render();
+        });
+        const cf = root.querySelector('#closeFloatSim');
+        if (cf) cf.onclick = () => { ui.floatOpen = false; renderSimPanels(); };
+      }
+
+      function renderSimPanels() {
+        const fp = document.getElementById('floatSimPanel');
+        const fb = document.getElementById('floatSimBtn');
+        if (ui.floatOpen && ui.tab !== 'simulator') {
+          fp.classList.add('open'); fb.style.display = 'none';
+          fp.innerHTML = renderSimulatorHTML(true);
+          bindSimulatorControls(fp);
+        } else {
+          fp.classList.remove('open'); fb.style.display = 'inline-flex';
+        }
+        document.getElementById('floatSimDot').style.display = state.env.override ? 'inline-block' : 'none';
+      }
+
+      function bindWorkspaceEvents() {
+        const ws = document.getElementById('workspace');
+        ws.querySelectorAll('[data-inspect]').forEach(el => el.onclick = () => { ui.selectedId = el.dataset.inspect; ui.draft = null; renderDrawer(); });
+        ws.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => {
+          const mode = b.dataset.bulk; let cnt = 0;
+          state.signs.forEach(s => {
+            if (ui.corridor !== 'All' && s.corridor !== ui.corridor) return;
+            if (s.mode === 'maintenance') return;
+            s.mode = mode; cnt++;
+            if (mode === 'force-100') s.t.br = 100; else if (mode === 'strobe') s.t.br = 95;
+          });
+          addLog(ui.corridor==='All'?'ALL CORRIDORS':ui.corridor, `Bulk override → ${mode.toUpperCase()} (${cnt} poles)`, 'ACK');
+          saveState();
+          toast(`Bulk ${mode.toUpperCase()}`, `Applied to ${cnt} active signboards.`, mode==='strobe'?'warning':'success');
+          render();
+        });
+        ws.querySelectorAll('[data-quick]').forEach(b => b.onclick = e => {
+          e.stopPropagation();
+          const [id, mode] = b.dataset.quick.split(':');
+          setSignMode(id, mode);
+        });
+        const gt = document.getElementById('goTriageBtn'); if (gt) gt.onclick = () => { ui.tab='triage'; render(); };
+        const gs = document.getElementById('goSignsBtn'); if (gs) gs.onclick = () => { ui.tab='signboards'; render(); };
+        ws.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { ui.statusFilter = b.dataset.sf; render(); });
+        ws.querySelectorAll('[data-bv]').forEach(b => b.onclick = () => { ui.boardView = b.dataset.bv; render(); });
+        ws.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => { ui.triageView = b.dataset.tv; render(); });
+
+        const simImp = document.getElementById('simImpactBtn');
+        if (simImp) simImp.onclick = () => simulateImpact(document.getElementById('impactTarget').value);
+        ws.querySelectorAll('[data-tech]').forEach(sel => sel.onchange = () => {
+          const inc = state.incidents.find(i => i.id === sel.dataset.tech);
+          if (inc) { inc.tech = sel.value; inc.history.push(`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — Assigned ${sel.value}`); saveState(); toast('Technician Assigned', `${sel.value} → ${inc.signId}`, 'info'); }
+        });
+        ws.querySelectorAll('[data-spare]').forEach(chk => chk.onchange = () => {
+          const [id, part] = chk.dataset.spare.split('|');
+          const inc = state.incidents.find(i => i.id === id);
+          if (!inc) return;
+          if (chk.checked && !inc.spares.includes(part)) inc.spares.push(part);
+          else if (!chk.checked) inc.spares = inc.spares.filter(p => p !== part);
+          saveState();
+        });
+        ws.querySelectorAll('[data-adv]').forEach(b => b.onclick = () => {
+          const inc = state.incidents.find(i => i.id === b.dataset.adv);
+          if (inc && inc.stage < 4) { inc.stage += 1; inc.history.push(`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — Advanced to Stage ${inc.stage}: ${STAGES[inc.stage-1].short}`); saveState(); toast(`Ticket ${inc.id}`, `Moved to ${STAGES[inc.stage-1].short}`, 'info'); render(); }
+        });
+        ws.querySelectorAll('[data-restore]').forEach(b => b.onclick = () => {
+          const inc = state.incidents.find(i => i.id === b.dataset.restore);
+          if (!inc) return;
+          inc.stage = 5; inc.history.push(`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — Verified healthy & restored online`);
+          const s = state.signs.find(x => x.id === inc.signId);
+          if (s) {
+            s.mode='auto'; s.status='healthy'; s.fault=null; s.ledFault=false;
+            s.t.tilt=0.4; s.t.g=0.06; s.t.soc=Math.max(s.t.soc,78); s.t.v=Math.max(s.t.v,6.64); s.t.ma=760; s.t.br=s.c.eco;
+          }
+          addLog(inc.signId, `Restored online (${inc.id})`, 'ACK');
+          saveState();
+          toast(`${inc.signId} Restored Online`, 'Pole returned to Optimal green status.', 'success');
+          render();
+        });
+
+        // Interactive SVG Map zoom/pan/hover/click
+        const svg = document.getElementById('corridorSvg');
+        if (svg) {
+          const applyTransform = () => {
+            const g = document.getElementById('mapTransform');
+            if (g) g.setAttribute('transform', `translate(${ui.mapPan.x},${ui.mapPan.y}) scale(${ui.mapZoom})`);
+          };
+          document.getElementById('zIn').onclick = () => { ui.mapZoom = clamp(ui.mapZoom + 0.25, 0.75, 2.6); applyTransform(); };
+          document.getElementById('zOut').onclick = () => { ui.mapZoom = clamp(ui.mapZoom - 0.25, 0.75, 2.6); applyTransform(); };
+          document.getElementById('zReset').onclick = () => { ui.mapZoom = 1; ui.mapPan = { x:0, y:0 }; applyTransform(); };
+          svg.onwheel = e => { e.preventDefault(); ui.mapZoom = clamp(ui.mapZoom + (e.deltaY<0?0.14:-0.14), 0.75, 2.6); applyTransform(); };
+          let drag = null;
+          svg.onpointerdown = e => {
+            if (e.target.closest('[data-pin]')) return;
+            drag = { x:e.clientX, y:e.clientY, ox:ui.mapPan.x, oy:ui.mapPan.y };
+            ui.mapDragging = true;
+            svg.style.cursor='grabbing';
+            try { svg.setPointerCapture(e.pointerId); } catch {}
+          };
+          svg.onpointermove = e => { if (!drag) return; ui.mapPan.x = drag.ox + (e.clientX - drag.x); ui.mapPan.y = drag.oy + (e.clientY - drag.y); applyTransform(); };
+          const endDrag = () => { drag = null; ui.mapDragging = false; svg.style.cursor='grab'; };
+          svg.onpointerup = endDrag; svg.onpointercancel = endDrag; svg.onpointerleave = endDrag;
+
+          const hover = document.getElementById('mapHover');
+          svg.querySelectorAll('[data-pin]').forEach(p => {
+            p.onclick = () => { ui.selectedId = p.dataset.pin; ui.draft = null; renderDrawer(); };
+            p.onmouseenter = () => {
+              const s = state.signs.find(x => x.id === p.dataset.pin);
+              if (!s) return;
+              hover.style.display = 'block';
+              hover.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><strong class="mono" style="font-size:12px;">${s.id}</strong><span class="status-badge st-${s.status}">${stLabel(s.status)}</span></div>
+                <div style="font-size:11px;color:#CBD5E1;margin-top:3px;">${s.name}</div>
+                <div class="mono" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px;font-size:10px;">
+                  <div style="background:#1E293B;padding:4px 6px;border-radius:6px;"><div style="color:#94A3B8;">SoC</div><strong style="color:#34D399;">${Math.round(s.t.soc)}%</strong></div>
+                  <div style="background:#1E293B;padding:4px 6px;border-radius:6px;"><div style="color:#94A3B8;">OUT</div><strong style="color:#FB923C;">${s.t.br}%</strong></div>
+                  <div style="background:#1E293B;padding:4px 6px;border-radius:6px;"><div style="color:#94A3B8;">TILT</div><strong style="color:${Math.abs(s.t.tilt)>15?'#F87171':'#22D3EE'};">${s.t.tilt.toFixed(1)}°</strong></div>
+                </div>`;
+            };
+            p.onmouseleave = () => { hover.style.display = 'none'; };
+          });
+        }
+
+        if (ui.tab === 'simulator') bindSimulatorControls(ws);
+      }
+
+      function render() {
+        renderNavAndHeader();
+        const ws = document.getElementById('workspace');
+        if (ui.tab === 'overview') ws.innerHTML = renderOverview();
+        else if (ui.tab === 'signboards') ws.innerHTML = renderSignboards();
+        else if (ui.tab === 'triage') ws.innerHTML = renderTriage();
+        else if (ui.tab === 'analytics') ws.innerHTML = renderAnalytics();
+        else ws.innerHTML = `<div class="card pad">${renderSimulatorHTML(false)}</div>`;
+        bindWorkspaceEvents();
+        renderSimPanels();
+        if (ui.selectedId) renderDrawer();
+      }
+
+      function applyEnvStep(advanceCounters = true) {
+        const now = Date.now();
+        let sumS = 0, sumW = 0, sumL = 0;
+        state.signs.forEach(s => {
+          if (s.mode === 'rebooting' && s.rebootUntil && now >= s.rebootUntil) { s.mode = 'auto'; delete s.rebootUntil; }
+          if (state.env.override) {
+            const sun = Math.max(0, Math.sin(((state.env.hour - 6) / 12) * Math.PI));
+            const dim = 1 - (state.env.rain / 100) * 0.7;
+            s.t.lux = Math.round(clamp(sun * 65000 * dim + 12, 8, 85000));
+            s.t.rain = Math.round(clamp(state.env.rain + (s.corridor==='SH-17 Ghat'?12:0) + (advanceCounters?(Math.random()-0.5)*2.4:0), 0, 100));
+            const wk = state.env.wind + (s.corridor==='SH-17 Ghat'?8:0);
+            s.t.solar = +clamp(sun * 18.2 * (1 - (state.env.rain/100)*0.65) * (s.id==='EV-NH275-04'?0.35:1), 0, 19.8).toFixed(1);
+            s.t.wind = +clamp(Math.pow(wk/24, 1.35)*4.8 + (advanceCounters?(Math.random()-0.5)*0.5:0), 0.4, 16.5).toFixed(1);
+          } else if (advanceCounters) {
+            s.t.rain = Math.round(clamp(s.t.rain + (Math.random()-0.5)*1.2, 10, 95));
+            s.t.solar = +clamp(s.t.solar + (Math.random()-0.5)*0.35, 0.8, 18.5).toFixed(1);
+            s.t.wind = +clamp(s.t.wind + (Math.random()-0.5)*0.5, 0.8, 14.5).toFixed(1);
+          }
+
+          if (advanceCounters) {
+            s.t.hold = Math.max(0, s.t.hold - 2);
+            if (!state.env.override && s.mode === 'auto' && Math.random() < 0.14) {
+              s.t.cars += 1;
+              if (s.t.hold === 0 && Math.random() < 0.4) s.t.hold = s.c.holdSec;
+            }
+          }
+          const fogThr = s.c.rainSens==='High'?45:s.c.rainSens==='Medium'?65:82;
+          let targetBr = s.c.eco;
+          if (s.mode==='maintenance'||s.mode==='rebooting'||s.ledFault) targetBr = 0;
+          else if (s.mode==='force-100') targetBr = 100;
+          else if (s.mode==='strobe') targetBr = 95;
+          else if (s.t.soc < s.c.lowBatt) targetBr = Math.max(5, Math.min(s.c.eco, 14));
+          else if (s.t.hold > 0 || s.t.rain >= fogThr) targetBr = s.c.boost;
+          else if (s.t.lux > 600) targetBr = Math.min(10, s.c.eco);
+          s.t.br = Math.round(targetBr);
+          s.t.load = +(0.85 + (s.ledFault?0:(targetBr/100)*10.6)).toFixed(1);
+          s.t.ma = (s.ledFault||targetBr===0)?0:Math.round((targetBr/100)*1560 + (advanceCounters?(Math.random()-0.5)*22:0));
+          if (advanceCounters) {
+            const netW = s.t.solar + s.t.wind - s.t.load;
+            const drain = state.env.override ? (state.env.drain/100)*1.8 : 0;
+            s.t.soc = +clamp(s.t.soc + netW*0.015 - drain, 4, 100).toFixed(1);
+            s.t.v = +clamp(5.6 + (s.t.soc/100)*1.38, 5.5, 7.1).toFixed(2);
+            s.t.hb = s.mode==='rebooting'?0:clamp(s.t.hb + (Math.random()>0.5?-2:2), 2, 28);
+            s.t.g = +(s.t.tilt>15 ? 0.45+Math.random()*0.35 : 0.04+Math.random()*0.08).toFixed(2);
+          }
+          // Realistic monsoon autonomy using adaptive duty-cycle average load
+          const packWh = (s.t.soc / 100) * 76.8;
+          const avgDutyW = s.mode==='strobe'?1.35:s.mode==='force-100'?2.1:(0.48 + (targetBr/100)*0.42);
+          const harvestAvgW = Math.min(avgDutyW * 0.65, s.t.wind * 0.045 + s.t.solar * 0.015);
+          s.t.autoD = +clamp(packWh / (Math.max(0.32, avgDutyW - harvestAvgW) * 24), 0.3, 9.8).toFixed(1);
+
+          const ev = evaluateStatus(s); s.status = ev.status; s.fault = ev.fault;
+          sumS += s.t.solar; sumW += s.t.wind; sumL += s.t.load;
+        });
+
+        if (advanceCounters) {
+          state.kwh = +(state.kwh + 0.002).toFixed(3);
+          state.inr = Math.round(state.inr + 1.45);
+          state.stream.push({
+            label: new Date().toLocaleTimeString('en-IN',{hour12:false}),
+            solar: +(sumS/state.signs.length).toFixed(1),
+            wind: +(sumW/state.signs.length).toFixed(1),
+            load: +(sumL/state.signs.length).toFixed(1)
+          });
+          if (state.stream.length > 16) state.stream.shift();
+        }
+      }
+
+      function updateLiveInPlace() {
+        renderNavAndHeader();
+        if (ui.tab === 'overview') {
+          const totalSolar = state.signs.reduce((a,s)=>a+s.t.solar,0);
+          const totalWind = state.signs.reduce((a,s)=>a+s.t.wind,0);
+          const avgAuto = state.signs.reduce((a,s)=>a+s.t.autoD,0)/state.signs.length;
+          const elS = document.getElementById('ovSolar'); if (elS) elS.textContent = totalSolar.toFixed(1)+'W';
+          const elW = document.getElementById('ovWind'); if (elW) elW.textContent = totalWind.toFixed(1)+'W';
+          const elA = document.getElementById('ovAuto'); if (elA) elA.textContent = avgAuto.toFixed(1)+'d';
+          state.signs.forEach(s => {
+            const col = stColor(s.status);
+            const pin = document.querySelector(`g[data-pin="${s.id}"]`);
+            if (pin) {
+              const halo = pin.querySelector('.pin-halo'); if (halo) { halo.setAttribute('fill', col); halo.setAttribute('stroke', s.id===ui.selectedId?'#FFFFFF':col); }
+              const core = pin.querySelector('.pin-core'); if (core) core.setAttribute('fill', col);
+              const tag = pin.querySelector('.pin-tag-bg'); if (tag) tag.setAttribute('stroke', col);
+            }
+            const qp = document.querySelector(`[data-qp="${s.id}"]`);
+            if (qp) {
+              const dot = qp.querySelector('.qp-dot'); if (dot) dot.style.background = col;
+              const st = qp.querySelector('.qp-st'); if (st) st.textContent = stLabel(s.status);
+              const soc = qp.querySelector('.qp-soc'); if (soc) soc.textContent = Math.round(s.t.soc)+'%';
+              const br = qp.querySelector('.qp-br'); if (br) br.textContent = s.t.br+'%';
+              const tl = qp.querySelector('.qp-tilt'); if (tl) { tl.textContent = s.t.tilt.toFixed(1)+'°'; tl.style.color = Math.abs(s.t.tilt)>15?'#EF4444':'#06B6D4'; }
+            }
+          });
+        } else if (ui.tab === 'analytics') {
+          const ws = document.getElementById('workspace');
+          const scrollY = ws.scrollTop;
+          ws.innerHTML = renderAnalytics();
+          ws.scrollTop = scrollY;
+        }
+        // Only softly refresh drawer if user is not interacting inside it
+        if (ui.selectedId && !ui.drawerBusy) {
+          const active = document.activeElement;
+          const busy = active && active.closest('#drawerPanel') && (active.tagName === 'INPUT' || active.tagName === 'SELECT');
+          if (!busy) renderDrawer();
+        }
+      }
+
+      function tickTelemetry() {
+        applyEnvStep(true);
+        saveState();
+        updateLiveInPlace();
+      }
+
+      // Global bindings
+      const closeMobileMenu = () => {
+        document.getElementById('sidebar').classList.remove('mobile-open');
+        document.getElementById('mobileScrim').classList.remove('open');
+      };
+      document.getElementById('mobileMenuBtn').onclick = () => {
+        document.getElementById('sidebar').classList.add('mobile-open');
+        document.getElementById('mobileScrim').classList.add('open');
+      };
+      document.getElementById('mobileScrim').onclick = closeMobileMenu;
+      document.getElementById('collapseBtn').onclick = () => document.getElementById('sidebar').classList.toggle('collapsed');
+      document.getElementById('searchInput').oninput = e => { ui.search = e.target.value; render(); };
+      document.getElementById('corridorSelect').onchange = e => { ui.corridor = e.target.value; render(); };
+      document.getElementById('themeBtn').onclick = () => {
+        ui.dark = !ui.dark;
+        document.documentElement.classList.toggle('dark', ui.dark);
+        document.getElementById('themeLabel').textContent = ui.dark ? 'Daylight' : 'Dark';
+      };
+      document.getElementById('resetBtn').onclick = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = seedFleet();
+        ui.selectedId = null; ui.corridor = 'All'; ui.search = '';
+        document.getElementById('searchInput').value = '';
+        toast('Demo Data Reset', 'Restored initial 12-pole NH-275 Mysuru fleet seed.', 'warning');
+        render();
+      };
+      document.getElementById('drawerBackdrop').onclick = e => {
+        if (e.target.id === 'drawerBackdrop') { ui.selectedId = null; renderDrawer(); }
+      };
+      const dpEl = document.getElementById('drawerPanel');
+      dpEl.addEventListener('pointerdown', () => { ui.drawerBusy = true; });
+      window.addEventListener('pointerup', () => { ui.drawerBusy = false; });
+      dpEl.addEventListener('mouseenter', () => { ui.drawerBusy = true; });
+      dpEl.addEventListener('mouseleave', () => { ui.drawerBusy = false; });
+      document.getElementById('floatSimBtn').onclick = () => { ui.floatOpen = !ui.floatOpen; renderSimPanels(); };
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && ui.selectedId) { ui.selectedId = null; renderDrawer(); }
+      });
+
+      // Responsive corridor select visibility
+      const syncCorridorSelect = () => {
+        document.getElementById('corridorSelect').style.display = window.innerWidth < 960 ? 'inline-flex' : 'none';
+      };
+      window.addEventListener('resize', syncCorridorSelect);
+      syncCorridorSelect();
+
+      // Clock & Telemetry intervals
+      const updateClock = () => document.getElementById('clockText').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+      updateClock();
+      setInterval(updateClock, 1000);
+      setInterval(tickTelemetry, 2000);
+
+      // Clean extension bridge for Enterprise Suite (Roles, AI Photo Proof, Webhooks, Exports, 3D, SQL, Google Maps, Gemini + Voice, Video)
+      window.EV = {
+        getState: () => state,
+        getUI: () => ui,
+        TECHS, CORRIDORS, STAGES, SPARES,
+        saveState,
+        render: () => render(),
+        toast, addLog, stColor, stLabel,
+        setTab: (tab) => { ui.tab = tab; render(); },
+        inspectSign: (id) => { ui.selectedId = id; ui.draft = null; renderDrawer(); },
+        setMode: (id, mode) => {
+          setSignMode(id, mode);
+          if (window.EV_ENT && window.EV_ENT.onModeChanged) window.EV_ENT.onModeChanged(id, mode);
+        },
+        simulateImpact: (id) => {
+          simulateImpact(id);
+          if (window.EV_ENT && window.EV_ENT.onImpact) window.EV_ENT.onImpact(id);
+        },
+        restoreSign: (signId, incidentId, summaryNote) => {
+          const s = state.signs.find(x => x.id === signId);
+          if (s) {
+            s.mode = 'auto'; s.status = 'healthy'; s.fault = null; s.ledFault = false;
+            s.t.tilt = 0.4; s.t.g = 0.06; s.t.soc = Math.max(s.t.soc, 80); s.t.v = Math.max(s.t.v, 6.66);
+            s.t.ma = 760; s.t.br = s.c.eco; s.t.hb = 2;
+          }
+          const inc = state.incidents.find(i => i.id === incidentId);
+          if (inc) {
+            inc.stage = 5;
+            inc.history.push(`${new Date().toLocaleTimeString('en-IN',{hour12:false})} — ${summaryNote || 'AI photo verified & auto-restored online'}`);
+          }
+          addLog(signId, summaryNote || `Auto-restored online via AI verification (${incidentId})`, 'ACK');
+          saveState();
+          render();
+        },
+        setCorridor: (cor) => { ui.corridor = cor; render(); },
+        toggleTheme: () => {
+          ui.dark = !ui.dark;
+          document.documentElement.classList.toggle('dark', ui.dark);
+          document.getElementById('themeLabel').textContent = ui.dark ? 'Daylight' : 'Dark';
+        },
+        registerExtension: (ext) => {
+          window.EV_ENT = ext;
+          if (Array.isArray(ext.navItems)) {
+            ext.navItems.forEach(item => {
+              if (!NAV_ITEMS.find(n => n.id === item.id)) NAV_ITEMS.push(item);
+            });
+          }
+          render();
+        }
+      };
+
+      const origRender = render;
+      render = function () {
+        origRender();
+        if (window.EV_ENT && window.EV_ENT.renderTab) {
+          const ws = document.getElementById('workspace');
+          if (window.EV_ENT.hasTab(ui.tab)) {
+            ws.innerHTML = window.EV_ENT.renderTab(ui.tab);
+            window.EV_ENT.bindTab(ui.tab, ws);
+          }
+          if (window.EV_ENT.afterRender) window.EV_ENT.afterRender();
+        }
+      };
+
+      render();
+    })();
+  </script>
+  <script src="./enterprise-suite.js"></script>
+</body>
+</html>
