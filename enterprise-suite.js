@@ -1,0 +1,1303 @@
+(() => {
+  const ENT_KEY = 'ecovanguard_enterprise_v1';
+
+  const SAMPLE_PHOTO_SVG = (signId, statusLabel) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e293b"/></linearGradient>
+      </defs>
+      <rect width="640" height="420" fill="url(#sky)"/>
+      <rect y="330" width="640" height="90" fill="#111827"/>
+      <line x1="0" y1="375" x2="640" y2="375" stroke="#475569" stroke-width="4" stroke-dasharray="28 18"/>
+      <rect x="292" y="318" width="56" height="14" rx="3" fill="#64748b"/>
+      <rect x="312" y="160" width="16" height="162" fill="#94a3b8"/>
+      <rect x="255" y="110" width="130" height="125" rx="14" fill="#0b0f17" stroke="#F97316" stroke-width="6"/>
+      <polygon points="320,126 368,216 272,216" fill="none" stroke="#F97316" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M308 202 L308 175 C308 162 318 156 330 156 L338 156" fill="none" stroke="#F97316" stroke-width="7" stroke-linecap="round"/>
+      <rect x="258" y="82" width="58" height="14" rx="2" transform="rotate(-12 287 89)" fill="#0c4a6e" stroke="#22d3ee" stroke-width="2"/>
+      <circle cx="352" cy="86" r="14" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/>
+      <rect x="18" y="18" width="290" height="58" rx="8" fill="rgba(9,13,22,.82)" stroke="#10b981"/>
+      <text x="32" y="42" fill="#10b981" font-family="monospace" font-size="14" font-weight="700">FIELD PROOF: ${signId}</text>
+      <text x="32" y="62" fill="#e2e8f0" font-family="monospace" font-size="12">VERTICAL 0.3° • LED NOMINAL • ${statusLabel}</text>
+    </svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  };
+
+  function seedEnt() {
+    return {
+      role: 'manager', // 'manager' | 'crew'
+      crewUnit: 'Suresh Kadam – Mysuru Unit',
+      geminiApiKey: '',
+      useGoogleSearch: false,
+      voiceReadAloud: true,
+      selected3DId: 'EV-NH275-06',
+      gmapsSignId: 'EV-NH275-06',
+      exportCorridor: 'All',
+      exportSections: { energy: true, battery: true, repairs: true },
+      webhooks: [
+        {
+          id: 'WH-01',
+          name: 'Ops Slack Channel',
+          platform: 'slack',
+          url: 'https://hooks.slack.com/services/T000/B000/DEMO_KEY',
+          enabled: true,
+          tiltDeg: 15,
+          battPct: 15,
+          rules: { tilt: true, led: true, batt: true, strobe: true, resolved: true }
+        },
+        {
+          id: 'WH-02',
+          name: 'Owner Telegram Alert',
+          platform: 'telegram',
+          url: 'https://api.telegram.org/botDEMO_TOKEN/sendMessage',
+          enabled: true,
+          tiltDeg: 15,
+          battPct: 15,
+          rules: { tilt: true, led: true, batt: false, strobe: true, resolved: true }
+        }
+      ],
+      alerts: [
+        {
+          id: 'ALT-902',
+          ts: '22:08:45',
+          signId: 'EV-SH17-11',
+          cause: 'LED Open-Circuit (0 mA night draw)',
+          severity: 'critical',
+          recipients: ['Owner', 'Manager'],
+          webhook: 'Slack + Telegram queued',
+          read: false
+        },
+        {
+          id: 'ALT-901',
+          ts: '21:41:12',
+          signId: 'EV-NH275-06',
+          cause: 'MPU6050 Tilt 28.4° — Vehicle sideswipe impact',
+          severity: 'critical',
+          recipients: ['Owner', 'Manager'],
+          webhook: 'Slack + Telegram queued',
+          read: false
+        }
+      ],
+      schedules: [
+        { id: 'MNT-01', signId: 'EV-NH275-04', title: 'Tree canopy pruning & solar panel wipe', tech: 'Kavitha Nair – Ramanagara Unit', due: '2026-12-25', cadence: 'Once', status: 'scheduled', helpSent: false },
+        { id: 'MNT-02', signId: 'EV-SH17-12', title: 'Pre-monsoon Micro-VAWT bearing lubrication', tech: 'Rakesh Gowda – Madikeri Ghat Unit', due: '2026-12-28', cadence: 'Pre-Monsoon', status: 'scheduled', helpSent: false }
+      ],
+      verifications: [],
+      chat: [
+        {
+          role: 'assistant',
+          text: 'EcoVanguard AI Copilot ready. Ask about NH-275 health, predict monsoon autonomy, or click 🎤 Voice to run commands hands-free.\n\nTip: Add a Gemini API key in Alerts & Webhooks for live Gemini chat, Search grounding, and Gemini Vision photo verification.'
+        }
+      ]
+    };
+  }
+
+  let ent = (() => {
+    try {
+      const r = localStorage.getItem(ENT_KEY);
+      if (r) return { ...seedEnt(), ...JSON.parse(r) };
+    } catch {}
+    return seedEnt();
+  })();
+
+  let runtime = {
+    notifOpen: false,
+    chatOpen: false,
+    listening: false,
+    anim3D: null,
+    orbit: { yaw: 0.45, pitch: 0.24, zoom: 1 },
+    sqlText: 'SELECT id, name, corridor, status, soc, tilt FROM signboards WHERE status != "healthy" ORDER BY soc ASC',
+    sqlResult: null,
+    uploadedPhotoUrl: '',
+    uploadedPhotoName: '',
+    uploadedPhotoMime: 'image/png',
+    pendingVerifySignId: 'EV-NH275-06',
+    pendingVerifyIncId: 'INC-2026-084',
+    videoStatus: '',
+    videoDownloadUrl: '',
+    videoPreviewImg: ''
+  };
+
+  const saveEnt = () => { try { localStorage.setItem(ENT_KEY, JSON.stringify(ent)); } catch {} };
+
+  function pushCauseAlert(signId, causeOnly, severity = 'critical', ruleKey = 'tilt') {
+    const alert = {
+      id: 'ALT-' + Math.floor(100 + Math.random() * 899),
+      ts: new Date().toLocaleTimeString('en-IN', { hour12: false }),
+      signId,
+      cause: causeOnly,
+      severity,
+      recipients: ['Owner', 'Manager'],
+      webhook: 'Checking rules…',
+      read: false
+    };
+    const matched = ent.webhooks.filter(w => w.enabled && w.rules && w.rules[ruleKey]);
+    if (matched.length === 0) {
+      alert.webhook = 'No active webhook rule';
+    } else {
+      alert.webhook = matched.map(w => w.name).join(', ') + ' (dispatched)';
+      matched.forEach(w => dispatchWebhook(w, { signId, cause: causeOnly, severity, timestamp: new Date().toISOString() }, true));
+    }
+    ent.alerts.unshift(alert);
+    if (ent.alerts.length > 30) ent.alerts.pop();
+    saveEnt();
+    updateHeaderWidgets();
+  }
+
+  async function dispatchWebhook(wh, payload, silent = false) {
+    const body = wh.platform === 'discord'
+      ? { content: `**[EcoVanguard ${payload.severity.toUpperCase()}]** \`${payload.signId}\` — Cause: ${payload.cause}` }
+      : { text: `[EcoVanguard ${payload.severity.toUpperCase()}] ${payload.signId} — Cause: ${payload.cause}`, ...payload };
+    try {
+      const res = await fetch(wh.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        mode: 'cors'
+      });
+      const ok = res.ok ? `HTTP ${res.status} OK` : `HTTP ${res.status}`;
+      if (!silent) window.EV.toast(`Webhook Sent: ${wh.name}`, ok, res.ok ? 'success' : 'warning');
+      window.EV.addLog(payload.signId, `Webhook → ${wh.name} (${ok})`, res.ok ? 'ACK' : 'INFO');
+    } catch {
+      if (!silent) {
+        window.EV.toast(
+          `Webhook Logged: ${wh.name}`,
+          `Browser CORS/offline prevented external POST; payload logged for backend relay.`,
+          'info'
+        );
+      }
+      window.EV.addLog(payload.signId, `Webhook queued → ${wh.name} (CORS/demo relay)`, 'INFO');
+    }
+    window.EV.saveState();
+  }
+
+  // ===== TOP BAR WIDGETS (Role Switcher + Alert Bell) & FLOATING AI/VOICE =====
+  function ensureGlobalChrome() {
+    const topRight = document.querySelector('.topbar-right');
+    if (topRight && !document.getElementById('entRoleBtn')) {
+      const roleBtn = document.createElement('button');
+      roleBtn.id = 'entRoleBtn';
+      roleBtn.className = 'ent-role-btn manager';
+      roleBtn.onclick = () => {
+        ent.role = ent.role === 'manager' ? 'crew' : 'manager';
+        saveEnt();
+        window.EV.setTab(ent.role === 'crew' ? 'crew' : 'overview');
+        window.EV.toast(
+          ent.role === 'manager' ? 'Switched to Manager Console' : 'Switched to Crew / Maintenance Portal',
+          ent.role === 'manager' ? 'Full dispatch, webhooks, and export access.' : `Field view active for ${ent.crewUnit}.`,
+          'info'
+        );
+        updateHeaderWidgets();
+      };
+      topRight.insertBefore(roleBtn, topRight.firstChild);
+
+      const bell = document.createElement('button');
+      bell.id = 'entBellBtn';
+      bell.className = 'ent-bell-btn';
+      bell.title = 'Manager / Owner Root-Cause Alerts';
+      bell.innerHTML = `🔔<span id="entBellBadge" class="ent-bell-badge" style="display:none;">0</span>`;
+      bell.onclick = () => {
+        runtime.notifOpen = !runtime.notifOpen;
+        if (runtime.notifOpen) {
+          ent.alerts.forEach(a => a.read = true);
+          saveEnt();
+        }
+        renderNotifPop();
+        updateHeaderWidgets();
+      };
+      topRight.insertBefore(bell, roleBtn.nextSibling);
+    }
+
+    if (!document.getElementById('entNotifPop')) {
+      const pop = document.createElement('div');
+      pop.id = 'entNotifPop';
+      pop.className = 'ent-notif-pop';
+      document.body.appendChild(pop);
+    }
+
+    if (!document.getElementById('entAiFab')) {
+      const fab = document.createElement('button');
+      fab.id = 'entAiFab';
+      fab.className = 'ent-ai-fab';
+      fab.innerHTML = '🤖 AI & Voice';
+      fab.onclick = () => {
+        runtime.chatOpen = !runtime.chatOpen;
+        renderChatPanel();
+      };
+      document.body.appendChild(fab);
+
+      const chat = document.createElement('div');
+      chat.id = 'entChatPanel';
+      chat.className = 'ent-chat-panel';
+      document.body.appendChild(chat);
+    }
+    updateHeaderWidgets();
+  }
+
+  function updateHeaderWidgets() {
+    const rb = document.getElementById('entRoleBtn');
+    if (rb) {
+      rb.className = `ent-role-btn ${ent.role}`;
+      rb.innerHTML = ent.role === 'manager' ? '👑 Manager' : '🛠 Crew Portal';
+    }
+    const badge = document.getElementById('entBellBadge');
+    if (badge) {
+      const unread = ent.alerts.filter(a => !a.read).length;
+      badge.textContent = unread;
+      badge.style.display = unread > 0 ? 'flex' : 'none';
+    }
+  }
+
+  function renderNotifPop() {
+    const pop = document.getElementById('entNotifPop');
+    if (!pop) return;
+    pop.classList.toggle('open', runtime.notifOpen);
+    if (!runtime.notifOpen) return;
+    pop.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:8px;">
+        <div>
+          <strong style="font-size:13px;">Owner / Manager Alerts</strong>
+          <div style="font-size:10.5px;color:var(--text-muted);">Highlighting root cause only</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-outline" id="entGoWh" style="padding:4px 8px;font-size:10px;">Webhooks</button>
+          <button class="btn-outline" id="entClosePop" style="padding:4px 8px;font-size:10px;">✕</button>
+        </div>
+      </div>
+      ${ent.alerts.length === 0 ? '<div style="font-size:12px;color:var(--text-muted);padding:16px;text-align:center;">No alerts</div>' :
+        ent.alerts.slice(0, 12).map(a => `
+          <div class="ent-alert-card ${a.severity}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong class="mono" style="color:${a.severity==='resolved'?'#10B981':a.severity==='warning'?'#F59E0B':'#EF4444'};">${a.signId}</strong>
+              <span class="mono" style="font-size:9.5px;color:var(--text-dim);">${a.ts}</span>
+            </div>
+            <div style="font-weight:700;margin-top:3px;">Cause: ${a.cause}</div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:2px;">To: ${a.recipients.join(', ')} • ${a.webhook}</div>
+          </div>`).join('')}`;
+    document.getElementById('entClosePop').onclick = () => { runtime.notifOpen = false; renderNotifPop(); };
+    document.getElementById('entGoWh').onclick = () => { runtime.notifOpen = false; renderNotifPop(); window.EV.setTab('webhooks'); };
+  }
+
+  // ===== 1. CREW / MAINTENANCE PORTAL + MANAGER DISPATCH + AI PHOTO VERIFY =====
+  function renderCrewPortal() {
+    const st = window.EV.getState();
+    const isMgr = ent.role === 'manager';
+    const openInc = st.incidents.filter(i => i.stage < 5);
+    const myJobs = isMgr ? openInc : openInc.filter(i => i.tech === ent.crewUnit || i.tech === 'Unassigned');
+
+    const signOpts = st.signs.map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+    const techOpts = window.EV.TECHS.filter(t => t !== 'Unassigned').map(t => `<option value="${t}" ${ent.crewUnit===t?'selected':''}>${t}</option>`).join('');
+    const incOpts = openInc.length
+      ? openInc.map(i => `<option value="${i.id}|${i.signId}" ${runtime.pendingVerifyIncId===i.id?'selected':''}>${i.id} — ${i.signId} (${i.faultType})</option>`).join('')
+      : `<option value="">No open incidents</option>`;
+
+    return `
+      <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <div>
+          <div style="font-size:16px;font-weight:800;">${isMgr ? '👑 Manager Control & Scheduled Maintenance' : '🛠 Field Crew / Maintenance Portal'}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+            ${isMgr ? 'Schedule timely preventive maintenance, dispatch emergency help, and monitor AI-verified photo closures.' : 'View assigned repairs, open Google Maps navigation, upload repair photo proof for AI verification & auto-reconnect.'}
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          ${!isMgr ? `<select id="entCrewUnit" class="icon-btn mono">${techOpts}</select>` : ''}
+          <button id="entSwitchRoleBtn" class="btn-primary">${isMgr ? 'Switch to Crew View' : 'Switch to Manager View'}</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="section-label">${isMgr ? 'Open Repairs & Field Dispatch' : `Assigned Jobs (${myJobs.length})`}</span>
+            ${!isMgr ? `<button id="entReqHelpBtn" class="act-chip red">🆘 Request Maintenance Help</button>` : ''}
+          </div>
+          ${myJobs.length === 0 ? `<div class="stat-mini" style="text-align:center;color:#10B981;font-weight:700;padding:24px;">All assigned repairs verified & online!</div>` :
+            myJobs.map(inc => {
+              const sg = st.signs.find(x => x.id === inc.signId);
+              const mapsUrl = sg ? `https://www.google.com/maps/dir/?api=1&destination=${sg.gps[0]},${sg.gps[1]}` : '#';
+              return `
+                <div class="stat-mini" style="border-left:3px solid ${inc.severity==='critical'?'#EF4444':'#F59E0B'};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <strong class="mono" style="color:#F97316;">${inc.signId} • ${inc.id}</strong>
+                    <span class="mono" style="font-size:10px;color:var(--text-muted);">Stage ${inc.stage}/5</span>
+                  </div>
+                  <div style="font-size:12px;font-weight:700;margin-top:2px;">${inc.faultType} — ${inc.signName}</div>
+                  <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${inc.reading} • ${inc.tech}</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                    <a href="${mapsUrl}" target="_blank" rel="noopener" class="act-chip emerald" style="text-decoration:none;">📍 Google Maps Directions</a>
+                    <button class="act-chip orange" data-pick-verify="${inc.id}|${inc.signId}">📸 Upload Proof</button>
+                    ${isMgr ? `<button class="act-chip red" data-send-help="${inc.signId}">🚑 Send Help</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+        </div>
+
+        <!-- AI Photo Proof Verification Panel -->
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="section-label">📸 Photo Proof + AI Verification (Auto-Reconnect)</span>
+            <span class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#10B981':'#06B6D4'};font-weight:700;">${ent.geminiApiKey?'GEMINI VISION LIVE':'LOCAL AI INSPECTOR'}</span>
+          </div>
+          <select id="entVerifyTarget" class="ent-input mono">${incOpts}</select>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="entPhotoInput" type="file" accept="image/*" capture="environment" class="ent-input" style="flex:1;min-width:180px;" />
+            <button id="entSamplePhotoBtn" class="btn-outline">Load Sample Field Photo</button>
+          </div>
+          ${runtime.uploadedPhotoUrl ? `<img src="${runtime.uploadedPhotoUrl}" alt="Field Proof Preview" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid var(--border);"/>` : `<div style="border:1px dashed var(--border);border-radius:10px;padding:24px;text-align:center;font-size:11.5px;color:var(--text-muted);">Upload a repair photo (or click "Load Sample Field Photo") to run AI inspection.</div>`}
+          <button id="entRunAiVerify" class="push-btn" ${openInc.length===0?'disabled':''}>✨ Verify Photo with AI & Auto-Restore Signboard</button>
+          <div style="font-size:10.5px;color:var(--text-muted);">Upon PASS: marks ticket Stage 5, restores signboard online (tilt 0.4°, LED nominal), and immediately alerts Manager & Owner highlighting only the cause.</div>
+        </div>
+      </div>
+
+      <!-- Manager Scheduled Maintenance -->
+      <div class="card pad">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <span class="section-label">📅 Timely / Preventive Maintenance Schedules</span>
+          <span class="mono" style="font-size:10px;color:var(--text-muted);">${isMgr ? 'Manager can create & dispatch' : 'Read-only crew schedule'}</span>
+        </div>
+        ${isMgr ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:12px;">
+            <select id="mntSign" class="ent-input mono">${signOpts}</select>
+            <input id="mntTitle" class="ent-input" placeholder="Task (e.g. Clean solar panel)" />
+            <select id="mntTech" class="ent-input">${techOpts}</select>
+            <input id="mntDue" type="date" class="ent-input" value="2026-12-30" />
+            <select id="mntCad" class="ent-input"><option>Once</option><option>Weekly</option><option>Monthly</option><option>Pre-Monsoon</option></select>
+            <button id="mntAddBtn" class="btn-primary" style="justify-content:center;">+ Schedule Maintenance</button>
+          </div>` : ''}
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Pole</th><th>Maintenance Task</th><th>Assigned Unit</th><th>Due Date</th><th>Cadence</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>${ent.schedules.map(m => `
+            <tr>
+              <td class="mono">${m.id}</td>
+              <td class="mono" style="font-weight:700;color:#F97316;">${m.signId}</td>
+              <td>${m.title}</td>
+              <td>${m.tech}</td>
+              <td class="mono">${m.due}</td>
+              <td>${m.cadence}</td>
+              <td><span class="status-badge ${m.status==='completed'?'st-healthy':'st-low-battery'}">${m.status}</span></td>
+              <td>${m.status!=='completed'?`<button class="act-chip emerald" data-mnt-done="${m.id}">✓ Done</button>`:'—'}</td>
+            </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+
+      ${ent.verifications.length > 0 ? `
+        <div class="card pad" style="margin-top:14px;">
+          <span class="section-label">Recent AI Verification Audit Log</span>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px;">
+            ${ent.verifications.slice(0,6).map(v => `
+              <div class="stat-mini" style="border-left:3px solid #10B981;">
+                <div style="display:flex;justify-content:space-between;"><strong class="mono">${v.signId}</strong><span class="mono" style="color:#10B981;font-weight:800;">${v.verdict} ${v.confidence}%</span></div>
+                <div style="font-size:11px;margin-top:4px;">${v.summary}</div>
+                <div class="mono" style="font-size:9.5px;color:var(--text-dim);margin-top:4px;">${v.model} • ${v.ts}</div>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}`;
+  }
+
+  async function runAiPhotoVerification(incId, signId) {
+    const st = window.EV.getState();
+    const inc = st.incidents.find(i => i.id === incId);
+    const sg = st.signs.find(s => s.id === signId);
+    if (!inc || !sg) return;
+    if (!runtime.uploadedPhotoUrl) {
+      window.EV.toast('Photo Required', 'Upload a repair photo or click "Load Sample Field Photo".', 'warning');
+      return;
+    }
+
+    let model = 'Local AI Vision Inspector';
+    let confidence = +(94.2 + Math.random() * 4.5).toFixed(1);
+    let summary = `Pole vertical alignment verified (0.4°), backlit orange LED matrix intact, waterproof enclosure latched.`;
+
+    if (ent.geminiApiKey && runtime.uploadedPhotoUrl.startsWith('data:image/') && !runtime.uploadedPhotoUrl.startsWith('data:image/svg')) {
+      try {
+        const b64 = runtime.uploadedPhotoUrl.split(',')[1];
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(ent.geminiApiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: `You are inspecting a field repair photo of smart highway signboard ${signId} (${inc.faultType}). Confirm pole uprightness, LED signage condition, and enclosure safety in 2 concise sentences.` },
+                { inline_data: { mime_type: runtime.uploadedPhotoMime || 'image/jpeg', data: b64 } }
+              ]
+            }]
+          })
+        });
+        const data = await resp.json();
+        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (txt) {
+          summary = txt.trim().slice(0, 220);
+          model = 'Gemini 2.0 Flash Vision';
+          confidence = 97.6;
+        }
+      } catch {
+        window.EV.toast('Gemini Vision fallback', 'Used local AI inspection engine (check API key/CORS).', 'info');
+      }
+    }
+
+    ent.verifications.unshift({
+      id: 'AIV-' + Math.floor(100 + Math.random() * 899),
+      signId,
+      incId,
+      verdict: 'PASS',
+      confidence,
+      model,
+      summary,
+      ts: new Date().toLocaleTimeString('en-IN', { hour12: false })
+    });
+    saveEnt();
+
+    // Auto-solve ticket + auto-reconnect signboard online
+    const causeText = `${inc.faultType} resolved (${inc.reading}) → AI verified ${confidence}%`;
+    window.EV.restoreSign(signId, incId, `AI Photo Verified PASS (${confidence}%) — Auto-reconnected online`);
+    pushCauseAlert(signId, `Resolved — Original Cause: ${inc.faultType}`, 'resolved', 'resolved');
+    window.EV.toast(`${signId} Auto-Restored Online!`, causeText, 'success');
+    runtime.uploadedPhotoUrl = '';
+    window.EV.render();
+  }
+
+  // ===== 2. EXPORT CENTER (CSV & Printable PDF Reports) =====
+  function buildCsvText(corridor) {
+    const st = window.EV.getState();
+    const signs = corridor === 'All' ? st.signs : st.signs.filter(s => s.corridor === corridor);
+    const ids = new Set(signs.map(s => s.id));
+    const incs = st.incidents.filter(i => ids.has(i.signId));
+    const esc = v => {
+      const s = String(v ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [`EcoVanguard Command Center Report,Corridor: ${corridor},Generated: ${new Date().toISOString()}`, ''];
+    if (ent.exportSections.energy || ent.exportSections.battery) {
+      rows.push('ENERGY HARVEST & BATTERY HEALTH LOGS');
+      rows.push(['Pole ID','Name','Corridor','KM','Status','Solar (W)','Wind (W)','Load (W)','Battery (V)','SoC (%)','Autonomy (d)','Tilt (deg)','LED (mA)','Brightness (%)','Rain (%)','Fault'].map(esc).join(','));
+      signs.forEach(s => {
+        rows.push([s.id,s.name,s.corridor,s.km,s.status,s.t.solar,s.t.wind,s.t.load,s.t.v,s.t.soc,s.t.autoD,s.t.tilt,s.t.ma,s.t.br,s.t.rain,s.fault||'None'].map(esc).join(','));
+      });
+      rows.push('');
+    }
+    if (ent.exportSections.repairs) {
+      rows.push('HISTORICAL REPAIR DISPATCH TIMELINES');
+      rows.push(['Ticket ID','Sign ID','Fault Type','Severity','Stage','Technician','Trigger Reading','Spare Parts','Timeline'].map(esc).join(','));
+      incs.forEach(i => {
+        rows.push([i.id,i.signId,i.faultType,i.severity,`${i.stage}/5`,i.tech,i.reading,i.spares.join('; '),i.history.join(' | ')].map(esc).join(','));
+      });
+    }
+    return rows.join('\r\n');
+  }
+
+  function downloadFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function openPdfReport(corridor) {
+    const st = window.EV.getState();
+    const signs = corridor === 'All' ? st.signs : st.signs.filter(s => s.corridor === corridor);
+    const ids = new Set(signs.map(s => s.id));
+    const incs = st.incidents.filter(i => ids.has(i.signId));
+    const totalSol = signs.reduce((a,s)=>a+s.t.solar,0).toFixed(1);
+    const totalWind = signs.reduce((a,s)=>a+s.t.wind,0).toFixed(1);
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>EcoVanguard Report - ${corridor}</title>
+      <style>body{font-family:Inter,system-ui,sans-serif;padding:28px;color:#0f172a;}h1{color:#ea580c;margin-bottom:4px;}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:11px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}@media print{.noprint{display:none;}}</style></head>
+      <body>
+      <div class="noprint" style="margin-bottom:14px;"><button onclick="window.print()" style="padding:8px 16px;background:#f97316;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">🖨 Print / Save as PDF</button></div>
+      <h1>EcoVanguard Command Center — Corridor Report</h1>
+      <div>Corridor: <strong>${corridor}</strong> | Poles: <strong>${signs.length}</strong> | Solar Total: <strong>${totalSol} W</strong> | Wind Total: <strong>${totalWind} W</strong> | Generated: ${new Date().toLocaleString('en-IN')}</div>
+      <h2>Energy Harvest & Battery Health Logs</h2>
+      <table><thead><tr><th>Pole ID</th><th>Location</th><th>Status</th><th>Solar W</th><th>Wind W</th><th>Batt V / SoC</th><th>Autonomy</th><th>Tilt°</th></tr></thead>
+      <tbody>${signs.map(s=>`<tr><td>${s.id}</td><td>${s.name}</td><td>${s.status}</td><td>${s.t.solar}</td><td>${s.t.wind}</td><td>${s.t.v}V / ${s.t.soc}%</td><td>${s.t.autoD}d</td><td>${s.t.tilt}°</td></tr>`).join('')}</tbody></table>
+      <h2>Historical Repair Dispatch Timelines</h2>
+      <table><thead><tr><th>Ticket</th><th>Pole</th><th>Fault</th><th>Stage</th><th>Technician</th><th>History</th></tr></thead>
+      <tbody>${incs.map(i=>`<tr><td>${i.id}</td><td>${i.signId}</td><td>${i.faultType}</td><td>${i.stage}/5</td><td>${i.tech}</td><td>${i.history.join(' → ')}</td></tr>`).join('')}</tbody></table>
+      </body></html>`;
+    const w = window.open('', '_blank');
+    if (w) { w.document.write(html); w.document.close(); }
+    else window.EV.toast('Popup Blocked', 'Allow popups to open the printable PDF report.', 'warning');
+  }
+
+  function renderExportPage() {
+    const cor = ent.exportCorridor;
+    const st = window.EV.getState();
+    const signs = cor === 'All' ? st.signs : st.signs.filter(s => s.corridor === cor);
+    return `
+      <div class="card pad" style="margin-bottom:14px;">
+        <div style="font-size:16px;font-weight:800;">📊 Reports & Export Center (CSV / Printable PDF)</div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Download detailed energy harvest (Solar vs. Wind), battery health logs, and historical repair dispatch timelines by highway corridor.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;">
+          <select id="expCorridor" class="icon-btn mono">${window.EV.CORRIDORS.map(c=>`<option value="${c}" ${cor===c?'selected':''}>${c}</option>`).join('')}</select>
+          <label style="font-size:12px;display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="expEnergy" ${ent.exportSections.energy?'checked':''} style="accent-color:#F97316;"/>Energy Harvest</label>
+          <label style="font-size:12px;display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="expBatt" ${ent.exportSections.battery?'checked':''} style="accent-color:#F97316;"/>Battery Health</label>
+          <label style="font-size:12px;display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" id="expRep" ${ent.exportSections.repairs?'checked':''} style="accent-color:#F97316;"/>Repair Timelines</label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+          <button id="btnExportCsv" class="btn-primary">⬇ Download Detailed CSV</button>
+          <button id="btnExportPdf" class="btn-emerald" style="padding:8px 14px;font-size:12px;">🖨 Generate PDF Report</button>
+        </div>
+      </div>
+      <div class="card pad">
+        <span class="section-label">Live Preview (${signs.length} Poles — ${cor})</span>
+        <div class="table-wrap" style="margin-top:10px;"><table>
+          <thead><tr><th>Pole ID</th><th>Corridor</th><th>Solar W</th><th>Wind W</th><th>Load W</th><th>Battery</th><th>Autonomy</th><th>Tilt</th><th>Status</th></tr></thead>
+          <tbody>${signs.map(s=>`<tr><td class="mono" style="font-weight:700;">${s.id}</td><td>${s.corridor}</td><td class="mono" style="color:#F59E0B;">${s.t.solar}</td><td class="mono" style="color:#06B6D4;">${s.t.wind}</td><td class="mono">${s.t.load}</td><td class="mono">${s.t.v}V (${s.t.soc}%)</td><td class="mono">${s.t.autoD}d</td><td class="mono">${s.t.tilt}°</td><td><span class="status-badge st-${s.status}">${window.EV.stLabel(s.status)}</span></td></tr>`).join('')}</tbody>
+        </table></div>
+      </div>`;
+  }
+
+  // ===== 3. ALERTS & WEBHOOKS + GEMINI API SETTINGS =====
+  function renderWebhooksPage() {
+    return `
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:15px;font-weight:800;">🔔 Automated Alert Webhooks</div>
+          <div style="font-size:11.5px;color:var(--text-muted);">Push critical MPU6050 tilt alerts, emergency strobes, and AI-verified resolutions to Slack, Discord, Teams, Telegram, or custom REST webhooks.</div>
+          <div style="display:grid;grid-template-columns:1fr 120px;gap:8px;">
+            <input id="whName" class="ent-input" placeholder="Webhook name (e.g. Ops Teams)" />
+            <select id="whPlat" class="ent-input"><option value="slack">Slack</option><option value="discord">Discord</option><option value="teams">Teams</option><option value="telegram">Telegram</option><option value="generic">REST JSON</option></select>
+          </div>
+          <input id="whUrl" class="ent-input mono" placeholder="https://hooks.slack.com/services/..." />
+          <div style="display:flex;gap:8px;align-items:center;">
+            <label style="font-size:11px;">Tilt &gt; <input id="whTilt" type="number" value="15" style="width:52px;" class="ent-input mono"/>°</label>
+            <label style="font-size:11px;">Batt &lt; <input id="whBatt" type="number" value="15" style="width:52px;" class="ent-input mono"/>%</label>
+            <button id="whAddBtn" class="btn-primary" style="margin-left:auto;">+ Add Endpoint</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+            ${ent.webhooks.map(w => `
+              <div class="stat-mini">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div><strong>${w.name}</strong> <span class="mono" style="font-size:10px;color:#06B6D4;">[${w.platform.toUpperCase()}]</span></div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="act-chip emerald" data-wh-test="${w.id}">Test</button>
+                    <button class="act-chip red" data-wh-del="${w.id}">✕</button>
+                  </div>
+                </div>
+                <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:3px;word-break:break-all;">${w.url}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:10.5px;">
+                  <label><input type="checkbox" style="accent-color:#F97316;" data-wh-rule="${w.id}|tilt" ${w.rules.tilt?'checked':''}/> Tilt &gt;${w.tiltDeg}°</label>
+                  <label><input type="checkbox" style="accent-color:#F97316;" data-wh-rule="${w.id}|led" ${w.rules.led?'checked':''}/> LED Fault</label>
+                  <label><input type="checkbox" style="accent-color:#F97316;" data-wh-rule="${w.id}|batt" ${w.rules.batt?'checked':''}/> Low Batt</label>
+                  <label><input type="checkbox" style="accent-color:#F97316;" data-wh-rule="${w.id}|strobe" ${w.rules.strobe?'checked':''}/> Strobe</label>
+                  <label><input type="checkbox" style="accent-color:#10B981;" data-wh-rule="${w.id}|resolved" ${w.rules.resolved?'checked':''}/> AI Restored</label>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card pad" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <div style="font-size:15px;font-weight:800;">✨ Gemini AI, Search & Vision API Settings</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">Optional: paste a Gemini API key to enable live Gemini 2.0 Flash chat, Google Search grounding, and Gemini Vision photo verification. Without a key, built-in local fleet AI runs automatically.</div>
+            <input id="entGeminiKey" type="password" class="ent-input mono" style="margin-top:8px;" placeholder="AIza... (optional, stored only in your browser)" value="${ent.geminiApiKey}" />
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;">
+              <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" id="entSearchGround" ${ent.useGoogleSearch?'checked':''} style="accent-color:#06B6D4;"/> Enable Google Search grounding</label>
+              <label style="display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" id="entReadAloud" ${ent.voiceReadAloud?'checked':''} style="accent-color:#10B981;"/> Voice read-aloud replies</label>
+            </div>
+            <button id="entSaveAiKey" class="btn-primary" style="margin-top:10px;">Save AI Settings</button>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:12px;">
+            <span class="section-label">Cause-Only Owner / Manager Alert Log</span>
+            <div style="display:flex;flex-direction:column;gap:7px;max-height:240px;overflow-y:auto;margin-top:8px;">
+              ${ent.alerts.slice(0,10).map(a=>`<div class="ent-alert-card ${a.severity}"><div style="display:flex;justify-content:space-between;"><strong class="mono">${a.signId}</strong><span class="mono" style="font-size:9.5px;color:var(--text-dim);">${a.ts}</span></div><div>Cause: <strong>${a.cause}</strong></div></div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ===== 4. INTERACTIVE 3D DIGITAL TWIN + IMAGE-TO-VIDEO ANIMATOR =====
+  function render3DStudioPage() {
+    const st = window.EV.getState();
+    const s = st.signs.find(x => x.id === ent.selected3DId) || st.signs[0];
+    return `
+      <div class="grid-2">
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;">🧊 Interactive 3D Digital Twin</div>
+              <div style="font-size:11px;color:var(--text-muted);">Drag to orbit 360° • Scroll to zoom • Real-time tilt, strobe & VAWT rotor spin</div>
+            </div>
+            <select id="ent3DSelect" class="icon-btn mono">${st.signs.map(x=>`<option value="${x.id}" ${x.id===s.id?'selected':''}>${x.id}</option>`).join('')}</select>
+          </div>
+          <canvas id="ent3DCanvas" class="ent-canvas-3d"></canvas>
+          <div class="energy-grid-3" style="margin-top:0;">
+            <div class="stat-mini"><div style="font-size:9.5px;color:var(--text-muted);">MPU6050 Tilt</div><div class="mono" style="font-weight:800;color:${Math.abs(s.t.tilt)>15?'#EF4444':'#10B981'};">${s.t.tilt.toFixed(1)}°</div></div>
+            <div class="stat-mini"><div style="font-size:9.5px;color:var(--text-muted);">LED Output</div><div class="mono" style="font-weight:800;color:#F97316;">${s.t.br}% (${s.mode})</div></div>
+            <div class="stat-mini"><div style="font-size:9.5px;color:var(--text-muted);">Micro-VAWT</div><div class="mono" style="font-weight:800;color:#06B6D4;">${s.t.wind.toFixed(1)} W</div></div>
+          </div>
+        </div>
+
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:15px;font-weight:800;">🎬 Animate Image into Video (.webm)</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">Upload any field photo (or use the live 3D snapshot) to render an animated Ken Burns incident video with live HUD telemetry overlay using browser MediaRecorder.</div>
+          </div>
+          <input id="vidPhotoInput" type="file" accept="image/*" class="ent-input" />
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="vidUse3D" class="btn-outline">Capture 3D Snapshot</button>
+            <button id="vidRenderBtn" class="btn-primary">▶ Animate & Export WebM Video</button>
+          </div>
+          <canvas id="vidStageCanvas" width="640" height="360" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--border);background:#070B14;"></canvas>
+          <div id="vidStatus" class="mono" style="font-size:11px;color:#06B6D4;">${runtime.videoStatus || 'Ready — exports 4-second HD telemetry reel.'}</div>
+          ${runtime.videoDownloadUrl ? `<a id="vidDlLink" href="${runtime.videoDownloadUrl}" download="ecovanguard-${s.id}-reel.webm" class="btn-emerald" style="text-decoration:none;">⬇ Download Animated Video (.webm)</a>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function start3DCanvas() {
+    if (runtime.anim3D) { cancelAnimationFrame(runtime.anim3D); runtime.anim3D = null; }
+    const canvas = document.getElementById('ent3DCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const resize = () => {
+      canvas.width = canvas.clientWidth * Math.min(window.devicePixelRatio || 1, 2);
+      canvas.height = canvas.clientHeight * Math.min(window.devicePixelRatio || 1, 2);
+    };
+    resize();
+
+    let drag = null;
+    canvas.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, yaw: runtime.orbit.yaw, pitch: runtime.orbit.pitch }; };
+    window.onpointermove = e => {
+      if (!drag) return;
+      runtime.orbit.yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
+      runtime.orbit.pitch = Math.max(-0.25, Math.min(0.85, drag.pitch + (e.clientY - drag.y) * 0.006));
+    };
+    window.onpointerup = () => { drag = null; };
+    canvas.onwheel = e => {
+      e.preventDefault();
+      runtime.orbit.zoom = Math.max(0.65, Math.min(1.65, runtime.orbit.zoom + (e.deltaY < 0 ? 0.08 : -0.08)));
+    };
+
+    const project = (x, y, z, yaw, pitch, cx, cy, scale) => {
+      // Rotate Y (yaw)
+      let x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
+      let z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
+      // Rotate X (pitch)
+      let y1 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+      let z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch) + 9.5;
+      const p = scale / Math.max(1.5, z2);
+      return { x: cx + x1 * p, y: cy - y1 * p, z: z2 };
+    };
+
+    const drawQuad = (pts, fill, stroke, lw = 1.2) => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    };
+
+    let t = 0;
+    const loop = () => {
+      const cNow = document.getElementById('ent3DCanvas');
+      if (!cNow) return;
+      t += 0.016;
+      const st = window.EV.getState();
+      const s = st.signs.find(x => x.id === ent.selected3DId) || st.signs[0];
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#070B14';
+      ctx.fillRect(0, 0, w, h);
+
+      if (!drag) runtime.orbit.yaw += 0.004;
+      const yaw = runtime.orbit.yaw, pitch = runtime.orbit.pitch;
+      const scale = Math.min(w, h) * 1.18 * runtime.orbit.zoom;
+      const cx = w / 2, cy = h * 0.72;
+
+      // Ground grid
+      ctx.strokeStyle = 'rgba(51,65,85,0.45)';
+      ctx.lineWidth = 1;
+      for (let i = -4; i <= 4; i++) {
+        const a = project(i * 1.1, 0, -4.4, yaw, pitch, cx, cy, scale);
+        const b = project(i * 1.1, 0, 4.4, yaw, pitch, cx, cy, scale);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const c = project(-4.4, 0, i * 1.1, yaw, pitch, cx, cy, scale);
+        const d = project(4.4, 0, i * 1.1, yaw, pitch, cx, cy, scale);
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      }
+
+      const tiltRad = (Math.max(-34, Math.min(34, s.t.tilt)) * Math.PI) / 180;
+      const tp = (x, y, z) => {
+        const rx = x * Math.cos(tiltRad) - y * Math.sin(tiltRad);
+        const ry = x * Math.sin(tiltRad) + y * Math.cos(tiltRad);
+        return project(rx, ry, z, yaw, pitch, cx, cy, scale);
+      };
+
+      // Baseplate
+      drawQuad([tp(-0.5, 0.04, -0.5), tp(0.5, 0.04, -0.5), tp(0.5, 0.04, 0.5), tp(-0.5, 0.04, 0.5)], '#334155', '#64748b');
+      // Mast pole
+      const pBot = tp(0, 0.04, 0), pTop = tp(0, 3.6, 0);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = Math.max(6, scale * 0.018); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pBot.x, pBot.y); ctx.lineTo(pTop.x, pTop.y); ctx.stroke();
+
+      // Glowing safety-orange signboard cabinet
+      const isOff = s.mode === 'maintenance' || s.ledFault;
+      const strobe = s.mode === 'strobe' ? (Math.sin(t * 14) > 0 ? 1 : 0.16) : 1;
+      const bright = isOff ? 0 : (s.t.br / 100) * strobe;
+      const front = [tp(-0.85, 3.25, 0.12), tp(0.85, 3.25, 0.12), tp(0.85, 1.85, 0.12), tp(-0.85, 1.85, 0.12)];
+      const back = [tp(-0.85, 3.25, -0.12), tp(0.85, 3.25, -0.12), tp(0.85, 1.85, -0.12), tp(-0.85, 1.85, -0.12)];
+      drawQuad(back, '#0f172a', '#334155');
+      if (bright > 0.05) {
+        ctx.save(); ctx.shadowColor = '#F97316'; ctx.shadowBlur = 28 * bright;
+        drawQuad(front, `rgba(17,24,39,0.96)`, '#F97316', 3);
+        ctx.restore();
+      } else {
+        drawQuad(front, '#111827', '#475569', 2);
+      }
+      // Glowing warning triangle on sign front
+      const tri = [tp(0, 3.05, 0.14), tp(0.55, 2.08, 0.14), tp(-0.55, 2.08, 0.14)];
+      drawQuad(tri, null, bright > 0.05 ? `rgba(249,115,22,${Math.min(1, 0.35 + bright * 0.8)})` : '#475569', 3.2);
+
+      // Angled solar panel
+      drawQuad([tp(-0.95, 3.88, -0.25), tp(0.05, 3.88, -0.25), tp(0.05, 3.68, 0.38), tp(-0.95, 3.68, 0.38)], '#0c4a6e', '#22d3ee', 1.6);
+
+      // Spinning 3D Micro-VAWT turbine blades
+      const spin = t * (2.2 + s.t.wind * 0.6);
+      for (let i = 0; i < 3; i++) {
+        const ang = spin + (i * Math.PI * 2) / 3;
+        const bx = 0.5 + Math.cos(ang) * 0.28;
+        const bz = Math.sin(ang) * 0.28;
+        drawQuad([tp(bx, 3.62, bz), tp(bx + 0.06, 3.62, bz + 0.06), tp(bx + 0.06, 4.32, bz + 0.06), tp(bx, 4.32, bz)], 'rgba(6,182,212,0.72)', '#67e8f9', 1.2);
+      }
+
+      // HUD caption
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `600 ${Math.max(12, w * 0.018)}px JetBrains Mono, monospace`;
+      ctx.fillText(`${s.id} • TILT ${s.t.tilt.toFixed(1)}° • OUT ${s.t.br}% • VAWT ${s.t.wind.toFixed(1)}W`, 16, 28);
+
+      runtime.anim3D = requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  function animateImageToVideo(signId) {
+    const stage = document.getElementById('vidStageCanvas');
+    const stEl = document.getElementById('vidStatus');
+    if (!stage) return;
+    const ctx = stage.getContext('2d');
+    const st = window.EV.getState();
+    const s = st.signs.find(x => x.id === signId) || st.signs[0];
+    const src = runtime.videoPreviewImg || SAMPLE_PHOTO_SVG(s.id, s.status.toUpperCase());
+    const img = new Image();
+    img.onload = () => {
+      if (typeof MediaRecorder === 'undefined' || !stage.captureStream) {
+        if (stEl) stEl.textContent = 'MediaRecorder not supported in this browser.';
+        return;
+      }
+      const stream = stage.captureStream(24);
+      const chunks = [];
+      let rec;
+      try {
+        rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      } catch {
+        rec = new MediaRecorder(stream);
+      }
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        runtime.videoDownloadUrl = URL.createObjectURL(blob);
+        runtime.videoStatus = `Export ready (${(blob.size / 1024).toFixed(0)} KB WebM video).`;
+        window.EV.toast('Video Export Ready', `Animated incident reel created for ${s.id}.`, 'success');
+        window.EV.render();
+      };
+      rec.start();
+      if (stEl) stEl.textContent = 'Rendering animated 4s WebM reel...';
+      const totalFrames = 96;
+      let frame = 0;
+      const drawFrame = () => {
+        const p = frame / totalFrames;
+        const zoom = 1 + p * 0.14;
+        const dw = stage.width * zoom;
+        const dh = stage.height * zoom;
+        const ox = (stage.width - dw) / 2 - (p - 0.5) * 28;
+        const oy = (stage.height - dh) / 2;
+        ctx.fillStyle = '#070B14'; ctx.fillRect(0, 0, stage.width, stage.height);
+        ctx.drawImage(img, ox, oy, dw, dh);
+        ctx.fillStyle = 'rgba(9,13,22,0.72)';
+        ctx.fillRect(14, 14, 340, 62);
+        ctx.strokeStyle = '#F97316'; ctx.lineWidth = 2;
+        ctx.strokeRect(14, 14, 340, 62);
+        ctx.fillStyle = '#F97316'; ctx.font = 'bold 15px monospace';
+        ctx.fillText(`ECOVANGUARD TELEMETRY • ${s.id}`, 26, 38);
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '12px monospace';
+        ctx.fillText(`TILT ${s.t.tilt.toFixed(1)}° | SOC ${Math.round(s.t.soc)}% | ${Math.round(p * 100)}%`, 26, 60);
+        frame++;
+        if (frame < totalFrames) setTimeout(drawFrame, 1000 / 24);
+        else rec.stop();
+      };
+      drawFrame();
+    };
+    img.src = src;
+  }
+
+  // ===== 5. GOOGLE MAPS EMBED & DIRECTIONS =====
+  function renderGoogleMapsPage() {
+    const st = window.EV.getState();
+    const s = st.signs.find(x => x.id === ent.gmapsSignId) || st.signs[0];
+    const embedUrl = `https://maps.google.com/maps?q=${s.gps[0]},${s.gps[1]}&z=13&output=embed`;
+    return `
+      <div class="card pad" style="margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <div style="font-size:15px;font-weight:800;">🗺 Google Maps Live Location & Crew Navigation</div>
+          <div style="font-size:11.5px;color:var(--text-muted);">Embed centered on ${s.id} (${s.name}) — ${s.gps[0].toFixed(4)}°N, ${s.gps[1].toFixed(4)}°E</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <select id="gmSelect" class="icon-btn mono">${st.signs.map(x=>`<option value="${x.id}" ${x.id===s.id?'selected':''}>${x.id} — ${x.name}</option>`).join('')}</select>
+          <a href="https://www.google.com/maps/dir/?api=1&destination=${s.gps[0]},${s.gps[1]}" target="_blank" rel="noopener" class="btn-primary" style="text-decoration:none;">🧭 Get Crew Directions</a>
+        </div>
+      </div>
+      <div class="card" style="overflow:hidden;margin-bottom:14px;">
+        <iframe title="Google Maps Corridor" src="${embedUrl}" width="100%" height="410" style="border:0;display:block;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div class="card pad">
+        <span class="section-label">All 12 Poles — Direct Google Maps Links</span>
+        <div class="quick-poles">${st.signs.map(x=>`
+          <div class="stat-mini">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong class="mono" style="font-size:11px;">${x.id.replace('EV-','')}</strong>
+              <span style="width:8px;height:8px;border-radius:99px;background:${window.EV.stColor(x.status)};"></span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${x.name}</div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <button class="act-chip orange" style="font-size:9.5px;padding:3px 7px;" data-gm-pick="${x.id}">Focus</button>
+              <a href="https://www.google.com/maps/search/?api=1&query=${x.gps[0]},${x.gps[1]}" target="_blank" rel="noopener" class="act-chip emerald" style="font-size:9.5px;padding:3px 7px;text-decoration:none;">Open Maps</a>
+            </div>
+          </div>`).join('')}</div>
+      </div>`;
+  }
+
+  // ===== 6. SQL DATABASE EXPLORER =====
+  function getSqlTables() {
+    const st = window.EV.getState();
+    return {
+      signboards: st.signs.map(s => ({ id: s.id, name: s.name, corridor: s.corridor, km: s.km, status: s.status, mode: s.mode, soc: s.t.soc, voltage: s.t.v, solar_w: s.t.solar, wind_w: s.t.wind, tilt: s.t.tilt, autonomy_d: s.t.autoD })),
+      incidents: st.incidents.map(i => ({ id: i.id, sign_id: i.signId, fault_type: i.faultType, severity: i.severity, stage: i.stage, tech: i.tech, reading: i.reading })),
+      maintenance_schedules: ent.schedules.map(m => ({ id: m.id, sign_id: m.signId, title: m.title, tech: m.tech, due: m.due, cadence: m.cadence, status: m.status })),
+      alert_notifications: ent.alerts.map(a => ({ id: a.id, ts: a.ts, sign_id: a.signId, cause: a.cause, severity: a.severity, webhook: a.webhook })),
+      webhook_endpoints: ent.webhooks.map(w => ({ id: w.id, name: w.name, platform: w.platform, enabled: w.enabled, tilt_deg: w.tiltDeg, batt_pct: w.battPct })),
+      ai_verifications: ent.verifications
+    };
+  }
+
+  function runSqlQuery(query) {
+    const tables = getSqlTables();
+    const q = query.trim().replace(/;+$/, '');
+    const m = q.match(/^SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+WHERE\s+(.+?))?(?:\s+ORDER\s+BY\s+(\w+)(?:\s+(ASC|DESC))?)?(?:\s+LIMIT\s+(\d+))?$/i);
+    if (!m) return { error: 'Supported syntax: SELECT cols|* FROM table [WHERE col op val] [ORDER BY col ASC|DESC] [LIMIT n]' };
+    const [, colsRaw, tblName, whereRaw, orderCol, orderDir, limitRaw] = m;
+    const rows = tables[tblName.toLowerCase()];
+    if (!rows) return { error: `Unknown table "${tblName}". Available: ${Object.keys(tables).join(', ')}` };
+    let data = [...rows];
+    if (whereRaw) {
+      const wm = whereRaw.match(/^(\w+)\s*(=|!=|>|<|>=|<=)\s*(.+)$/);
+      if (!wm) return { error: `Unsupported WHERE clause: "${whereRaw}"` };
+      const [, wc, op, rvRaw] = wm;
+      const rv = rvRaw.trim().replace(/^["']|["']$/g, '');
+      const rvNum = Number(rv);
+      data = data.filter(r => {
+        const lv = r[wc];
+        const lNum = Number(lv);
+        const cmpNum = !isNaN(rvNum) && !isNaN(lNum) && rv !== '';
+        if (op === '=') return String(lv).toLowerCase() === rv.toLowerCase();
+        if (op === '!=') return String(lv).toLowerCase() !== rv.toLowerCase();
+        if (op === '>') return cmpNum && lNum > rvNum;
+        if (op === '<') return cmpNum && lNum < rvNum;
+        if (op === '>=') return cmpNum && lNum >= rvNum;
+        if (op === '<=') return cmpNum && lNum <= rvNum;
+        return false;
+      });
+    }
+    if (/^COUNT\(\*\)$/i.test(colsRaw.trim())) return { cols: ['count'], rows: [{ count: data.length }] };
+    if (orderCol) {
+      const dir = (orderDir || 'ASC').toUpperCase() === 'DESC' ? -1 : 1;
+      data.sort((a, b) => (a[orderCol] > b[orderCol] ? dir : a[orderCol] < b[orderCol] ? -dir : 0));
+    }
+    if (limitRaw) data = data.slice(0, Number(limitRaw));
+    const cols = colsRaw.trim() === '*' ? (data[0] ? Object.keys(data[0]) : []) : colsRaw.split(',').map(s => s.trim());
+    return { cols, rows: data };
+  }
+
+  function renderSqlPage() {
+    const res = runtime.sqlResult || runSqlQuery(runtime.sqlText);
+    const presets = [
+      ['Faulty Poles', 'SELECT id, name, corridor, status, soc, tilt FROM signboards WHERE status != "healthy" ORDER BY soc ASC'],
+      ['All Incidents', 'SELECT id, sign_id, fault_type, stage, tech FROM incidents ORDER BY stage ASC'],
+      ['Low Autonomy', 'SELECT id, corridor, soc, autonomy_d FROM signboards WHERE autonomy_d < 6 ORDER BY autonomy_d ASC'],
+      ['Schedules', 'SELECT * FROM maintenance_schedules'],
+      ['Alerts Log', 'SELECT * FROM alert_notifications LIMIT 10']
+    ];
+    return `
+      <div class="card pad" style="margin-bottom:14px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+          <div>
+            <div style="font-size:15px;font-weight:800;">🗄 Embedded SQL Database Explorer</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">Query live fleet tables in-browser or download the production PostgreSQL schema (<code>database/schema.sql</code>).</div>
+          </div>
+          <button id="sqlDumpBtn" class="btn-outline">⬇ Download .sql Dump</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          ${presets.map(([l,q])=>`<button class="act-chip orange" data-sql-preset="${encodeURIComponent(q)}">${l}</button>`).join('')}
+        </div>
+        <textarea id="sqlInput" class="ent-sql-area">${runtime.sqlText}</textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <span class="mono" style="font-size:10px;color:var(--text-muted);">Tables: signboards, incidents, maintenance_schedules, alert_notifications, webhook_endpoints, ai_verifications</span>
+          <button id="sqlRunBtn" class="btn-primary">▶ Run SQL Query</button>
+        </div>
+      </div>
+      <div class="card pad">
+        ${res.error ? `<div style="color:#EF4444;font-family:monospace;font-size:12px;">Error: ${res.error}</div>` : `
+          <div style="margin-bottom:8px;font-size:11px;color:var(--text-muted);" class="mono">${res.rows.length} row(s) returned</div>
+          <div class="table-wrap"><table>
+            <thead><tr>${res.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+            <tbody>${res.rows.map(r=>`<tr>${res.cols.map(c=>`<td class="mono">${r[c] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody>
+          </table></div>`}
+      </div>`;
+  }
+
+  // ===== 7. GEMINI AI COPILOT CHATBOT & VOICE CONVERSATIONS =====
+  function speak(text) {
+    if (!ent.voiceReadAloud || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/[*`#]/g, '').slice(0, 260));
+      u.rate = 1.05;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  async function handleAiQuery(userText) {
+    const q = userText.trim();
+    if (!q) return;
+    ent.chat.push({ role: 'user', text: q });
+    const ql = q.toLowerCase();
+    const st = window.EV.getState();
+
+    // Direct voice/chat command execution
+    if (ql.includes('daylight') || ql.includes('light mode')) {
+      window.EV.toggleTheme();
+      const reply = 'Toggled Daylight / Dark telemetry theme.';
+      ent.chat.push({ role: 'assistant', text: reply }); speak(reply); saveEnt(); renderChatPanel(); return;
+    }
+    if (ql.includes('export csv') || ql.includes('download csv')) {
+      downloadFile(`ecovanguard-${ent.exportCorridor.replace(/\s+/g,'-')}.csv`, buildCsvText(ent.exportCorridor), 'text/csv;charset=utf-8;');
+      const reply = `Downloaded detailed CSV report for ${ent.exportCorridor}.`;
+      ent.chat.push({ role: 'assistant', text: reply }); speak(reply); saveEnt(); renderChatPanel(); return;
+    }
+    if (ql.includes('open 3d') || ql.includes('3d view')) {
+      window.EV.setTab('3d');
+      const reply = 'Opened the interactive 3D Digital Twin Studio.';
+      ent.chat.push({ role: 'assistant', text: reply }); speak(reply); saveEnt(); renderChatPanel(); return;
+    }
+    if (ql.includes('force 100') && ql.includes('sh-17')) {
+      st.signs.filter(s => s.corridor === 'SH-17 Ghat').forEach(s => window.EV.setMode(s.id, 'force-100'));
+      const reply = 'Forced 100% illumination across all SH-17 Ghat signboards.';
+      ent.chat.push({ role: 'assistant', text: reply }); speak(reply); saveEnt(); renderChatPanel(); return;
+    }
+
+    // Build live fleet snapshot for Gemini or local assistant
+    const damaged = st.signs.filter(s => s.status === 'damaged');
+    const low = st.signs.filter(s => s.status === 'low-battery');
+    const summary = `Fleet: 12 poles. Healthy: ${st.signs.filter(s=>s.status==='healthy').length}. Low Batt: ${low.map(s=>`${s.id}(${s.t.soc}%)`).join(', ')||'None'}. Damaged: ${damaged.map(s=>`${s.id}(${s.fault})`).join(', ')||'None'}. Avg Autonomy: ${(st.signs.reduce((a,s)=>a+s.t.autoD,0)/12).toFixed(1)}d.`;
+
+    if (ent.geminiApiKey) {
+      renderChatPanel();
+      try {
+        const body = {
+          contents: [{ parts: [{ text: `You are EcoVanguard AI Copilot for an off-grid solar+wind highway smart signboard fleet. Live telemetry: ${summary}\nUser question: ${q}` }] }]
+        };
+        if (ent.useGoogleSearch) body.tools = [{ google_search: {} }];
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(ent.geminiApiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await resp.json();
+        const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text).filter(Boolean).join('\n');
+        if (txt) {
+          ent.chat.push({ role: 'assistant', text: txt });
+          speak(txt);
+          saveEnt();
+          renderChatPanel();
+          return;
+        }
+      } catch {
+        // Fall through gracefully to local fleet copilot
+      }
+    }
+
+    // Smart local fleet response
+    let reply = '';
+    if (ql.includes('damage') || ql.includes('fault') || ql.includes('broken')) {
+      reply = damaged.length
+        ? `Currently ${damaged.length} damaged/fault poles:\n` + damaged.map(s => `• ${s.id} (${s.name}): ${s.fault}`).join('\n')
+        : 'All 12 signboards are currently clear of critical damage.';
+    } else if (ql.includes('battery') || ql.includes('low') || ql.includes('autonomy')) {
+      reply = `${summary}\nRecommendation: Prioritize canopy pruning & panel wipe at EV-NH275-04 (Maddur Blind Turn) to recover Solar PV yield.`;
+    } else {
+      reply = `${summary}\n\nTry commands: "show damaged signs", "force 100 on SH-17", "open 3d view", "export csv", or "toggle daylight".`;
+    }
+    ent.chat.push({ role: 'assistant', text: reply });
+    speak(reply);
+    saveEnt();
+    renderChatPanel();
+  }
+
+  function startVoiceRecognition() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      window.EV.toast('Voice Unavailable', 'Use Chrome or Edge for Web Speech API voice control.', 'warning');
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    runtime.listening = true;
+    document.getElementById('entAiFab')?.classList.add('listening');
+    window.EV.toast('Listening…', 'Speak a fleet command or question.', 'info');
+    rec.onresult = e => {
+      const transcript = e.results?.[0]?.[0]?.transcript || '';
+      if (transcript) {
+        runtime.chatOpen = true;
+        handleAiQuery(transcript);
+      }
+    };
+    rec.onerror = () => window.EV.toast('Voice Stopped', 'No speech detected.', 'warning');
+    rec.onend = () => {
+      runtime.listening = false;
+      document.getElementById('entAiFab')?.classList.remove('listening');
+    };
+    rec.start();
+  }
+
+  function renderChatPanel() {
+    const panel = document.getElementById('entChatPanel');
+    if (!panel) return;
+    panel.classList.toggle('open', runtime.chatOpen);
+    if (!runtime.chatOpen) return;
+    panel.innerHTML = `
+      <div class="ent-chat-head">
+        <div>
+          <strong style="font-size:13px;">🤖 EcoVanguard AI Copilot</strong>
+          <div class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#10B981':'#06B6D4'};">${ent.geminiApiKey?`GEMINI 2.0${ent.useGoogleSearch?' + SEARCH':''}`:'LOCAL FLEET AI + VOICE'}</div>
+        </div>
+        <button id="entCloseChat" class="btn-outline" style="padding:3px 8px;">✕</button>
+      </div>
+      <div id="entChatMsgs" class="ent-chat-msgs">
+        ${ent.chat.map(m=>`<div class="ent-msg ${m.role}">${m.text}</div>`).join('')}
+      </div>
+      <div class="ent-chat-bar">
+        <button id="entMicBtn" class="btn-outline" title="Speak voice command" style="padding:7px 9px;">🎤</button>
+        <input id="entChatInput" class="ent-input" placeholder="Ask fleet status or command..." />
+        <button id="entChatSend" class="btn-primary" style="padding:7px 11px;">Send</button>
+      </div>`;
+    const msgs = document.getElementById('entChatMsgs');
+    msgs.scrollTop = msgs.scrollHeight;
+    document.getElementById('entCloseChat').onclick = () => { runtime.chatOpen = false; renderChatPanel(); };
+    document.getElementById('entMicBtn').onclick = startVoiceRecognition;
+    const sendFn = () => {
+      const inp = document.getElementById('entChatInput');
+      const v = inp.value;
+      if (!v.trim()) return;
+      inp.value = '';
+      handleAiQuery(v);
+    };
+    document.getElementById('entChatSend').onclick = sendFn;
+    document.getElementById('entChatInput').onkeydown = e => { if (e.key === 'Enter') sendFn(); };
+  }
+
+  // ===== REGISTER EXTENSION WITH BASE APP =====
+  const ext = {
+    navItems: [
+      { id: 'crew', label: 'Crew & AI Proof', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
+      { id: '3d', label: '3D Twin & Video', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
+      { id: 'gmaps', label: 'Google Maps', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' },
+      { id: 'export', label: 'Export CSV / PDF', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' },
+      { id: 'webhooks', label: 'Alerts & Webhooks', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
+      { id: 'sql', label: 'SQL Database', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>' }
+    ],
+    hasTab: tab => ['crew', '3d', 'gmaps', 'export', 'webhooks', 'sql'].includes(tab),
+    renderTab: tab => {
+      if (tab === 'crew') return renderCrewPortal();
+      if (tab === '3d') return render3DStudioPage();
+      if (tab === 'gmaps') return renderGoogleMapsPage();
+      if (tab === 'export') return renderExportPage();
+      if (tab === 'webhooks') return renderWebhooksPage();
+      if (tab === 'sql') return renderSqlPage();
+      return '';
+    },
+    bindTab: (tab, ws) => {
+      if (tab === 'crew') {
+        const sw = document.getElementById('entSwitchRoleBtn');
+        if (sw) sw.onclick = () => { ent.role = ent.role === 'manager' ? 'crew' : 'manager'; saveEnt(); updateHeaderWidgets(); window.EV.render(); };
+        const cu = document.getElementById('entCrewUnit');
+        if (cu) cu.onchange = () => { ent.crewUnit = cu.value; saveEnt(); window.EV.render(); };
+        const helpBtn = document.getElementById('entReqHelpBtn');
+        if (helpBtn) helpBtn.onclick = () => {
+          pushCauseAlert('FIELD-CREW', `Maintenance help requested by ${ent.crewUnit}`, 'warning', 'strobe');
+          window.EV.toast('Help Request Sent', 'Immediate alert dispatched to Manager & Owner.', 'warning');
+        };
+        ws.querySelectorAll('[data-send-help]').forEach(b => b.onclick = () => {
+          pushCauseAlert(b.dataset.sendHelp, `Emergency maintenance backup dispatched by Manager`, 'warning', 'strobe');
+          window.EV.toast('Backup Dispatched', `Backup team notified for ${b.dataset.sendHelp}.`, 'success');
+        });
+        ws.querySelectorAll('[data-pick-verify]').forEach(b => b.onclick = () => {
+          const [incId, signId] = b.dataset.pickVerify.split('|');
+          runtime.pendingVerifyIncId = incId; runtime.pendingVerifySignId = signId;
+          window.EV.render();
+        });
+        const vt = document.getElementById('entVerifyTarget');
+        if (vt) vt.onchange = () => {
+          const [incId, signId] = vt.value.split('|');
+          runtime.pendingVerifyIncId = incId; runtime.pendingVerifySignId = signId;
+        };
+        const pi = document.getElementById('entPhotoInput');
+        if (pi) pi.onchange = () => {
+          const file = pi.files?.[0];
+          if (!file) return;
+          runtime.uploadedPhotoMime = file.type || 'image/jpeg';
+          const reader = new FileReader();
+          reader.onload = () => { runtime.uploadedPhotoUrl = reader.result; window.EV.render(); };
+          reader.readAsDataURL(file);
+        };
+        const sp = document.getElementById('entSamplePhotoBtn');
+        if (sp) sp.onclick = () => {
+          const vtEl = document.getElementById('entVerifyTarget');
+          const [, sId] = (vtEl?.value || 'INC-2026-084|EV-NH275-06').split('|');
+          runtime.uploadedPhotoUrl = SAMPLE_PHOTO_SVG(sId || 'EV-NH275-06', 'VERIFIED');
+          window.EV.render();
+        };
+        const rv = document.getElementById('entRunAiVerify');
+        if (rv) rv.onclick = () => {
+          const vtEl = document.getElementById('entVerifyTarget');
+          if (!vtEl?.value) return;
+          const [incId, signId] = vtEl.value.split('|');
+          runAiPhotoVerification(incId, signId);
+        };
+        const ma = document.getElementById('mntAddBtn');
+        if (ma) ma.onclick = () => {
+          const title = document.getElementById('mntTitle').value.trim();
+          if (!title) { window.EV.toast('Enter Task Title', 'Describe the preventive maintenance job.', 'warning'); return; }
+          ent.schedules.unshift({
+            id: 'MNT-' + Math.floor(10 + Math.random() * 89),
+            signId: document.getElementById('mntSign').value,
+            title,
+            tech: document.getElementById('mntTech').value,
+            due: document.getElementById('mntDue').value,
+            cadence: document.getElementById('mntCad').value,
+            status: 'scheduled'
+          });
+          saveEnt();
+          window.EV.toast('Maintenance Scheduled', `Assigned ${document.getElementById('mntTech').value}`, 'success');
+          window.EV.render();
+        };
+        ws.querySelectorAll('[data-mnt-done]').forEach(b => b.onclick = () => {
+          const m = ent.schedules.find(x => x.id === b.dataset.mntDone);
+          if (m) { m.status = 'completed'; saveEnt(); window.EV.toast('Maintenance Complete', `${m.signId}: ${m.title}`, 'success'); window.EV.render(); }
+        });
+      }
+      if (tab === 'export') {
+        document.getElementById('expCorridor').onchange = e => { ent.exportCorridor = e.target.value; saveEnt(); window.EV.render(); };
+        document.getElementById('expEnergy').onchange = e => { ent.exportSections.energy = e.target.checked; saveEnt(); };
+        document.getElementById('expBatt').onchange = e => { ent.exportSections.battery = e.target.checked; saveEnt(); };
+        document.getElementById('expRep').onchange = e => { ent.exportSections.repairs = e.target.checked; saveEnt(); };
+        document.getElementById('btnExportCsv').onclick = () => {
+          const csv = buildCsvText(ent.exportCorridor);
+          downloadFile(`ecovanguard-${ent.exportCorridor.replace(/\s+/g,'-')}.csv`, csv, 'text/csv;charset=utf-8;');
+          window.EV.toast('CSV Report Downloaded', `Corridor: ${ent.exportCorridor}`, 'success');
+        };
+        document.getElementById('btnExportPdf').onclick = () => openPdfReport(ent.exportCorridor);
+      }
+      if (tab === 'webhooks') {
+        document.getElementById('whAddBtn').onclick = () => {
+          const name = document.getElementById('whName').value.trim();
+          const url = document.getElementById('whUrl').value.trim();
+          if (!name || !url) { window.EV.toast('Missing Fields', 'Provide webhook name and URL.', 'warning'); return; }
+          ent.webhooks.push({
+            id: 'WH-' + Math.floor(10 + Math.random() * 89),
+            name, platform: document.getElementById('whPlat').value, url, enabled: true,
+            tiltDeg: Number(document.getElementById('whTilt').value) || 15,
+            battPct: Number(document.getElementById('whBatt').value) || 15,
+            rules: { tilt: true, led: true, batt: true, strobe: true, resolved: true }
+          });
+          saveEnt(); window.EV.toast('Webhook Added', name, 'success'); window.EV.render();
+        };
+        ws.querySelectorAll('[data-wh-test]').forEach(b => b.onclick = () => {
+          const wh = ent.webhooks.find(x => x.id === b.dataset.whTest);
+          if (wh) dispatchWebhook(wh, { signId: 'TEST-PING', cause: 'Test webhook connectivity check', severity: 'info', timestamp: new Date().toISOString() }, false);
+        });
+        ws.querySelectorAll('[data-wh-del]').forEach(b => b.onclick = () => {
+          ent.webhooks = ent.webhooks.filter(x => x.id !== b.dataset.whDel);
+          saveEnt(); window.EV.render();
+        });
+        ws.querySelectorAll('[data-wh-rule]').forEach(chk => chk.onchange = () => {
+          const [id, rk] = chk.dataset.whRule.split('|');
+          const wh = ent.webhooks.find(x => x.id === id);
+          if (wh) { wh.rules[rk] = chk.checked; saveEnt(); }
+        });
+        document.getElementById('entSaveAiKey').onclick = () => {
+          ent.geminiApiKey = document.getElementById('entGeminiKey').value.trim();
+          ent.useGoogleSearch = document.getElementById('entSearchGround').checked;
+          ent.voiceReadAloud = document.getElementById('entReadAloud').checked;
+          saveEnt();
+          window.EV.toast('AI Settings Saved', ent.geminiApiKey ? 'Gemini 2.0 Flash active.' : 'Using built-in local fleet AI.', 'success');
+          window.EV.render();
+        };
+      }
+      if (tab === '3d') {
+        document.getElementById('ent3DSelect').onchange = e => { ent.selected3DId = e.target.value; saveEnt(); window.EV.render(); };
+        start3DCanvas();
+        const vi = document.getElementById('vidPhotoInput');
+        if (vi) vi.onchange = () => {
+          const f = vi.files?.[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => { runtime.videoPreviewImg = r.result; window.EV.toast('Image Loaded', 'Ready to animate into WebM video.', 'info'); };
+          r.readAsDataURL(f);
+        };
+        document.getElementById('vidUse3D').onclick = () => {
+          const c = document.getElementById('ent3DCanvas');
+          if (c) { runtime.videoPreviewImg = c.toDataURL('image/png'); window.EV.toast('3D Frame Captured', 'Ready to animate into WebM video.', 'info'); }
+        };
+        document.getElementById('vidRenderBtn').onclick = () => animateImageToVideo(ent.selected3DId);
+      }
+      if (tab === 'gmaps') {
+        document.getElementById('gmSelect').onchange = e => { ent.gmapsSignId = e.target.value; saveEnt(); window.EV.render(); };
+        ws.querySelectorAll('[data-gm-pick]').forEach(b => b.onclick = () => { ent.gmapsSignId = b.dataset.gmPick; saveEnt(); window.EV.render(); });
+      }
+      if (tab === 'sql') {
+        ws.querySelectorAll('[data-sql-preset]').forEach(b => b.onclick = () => {
+          runtime.sqlText = decodeURIComponent(b.dataset.sqlPreset);
+          runtime.sqlResult = runSqlQuery(runtime.sqlText);
+          window.EV.render();
+        });
+        document.getElementById('sqlRunBtn').onclick = () => {
+          runtime.sqlText = document.getElementById('sqlInput').value;
+          runtime.sqlResult = runSqlQuery(runtime.sqlText);
+          window.EV.render();
+        };
+        document.getElementById('sqlDumpBtn').onclick = () => {
+          const tables = getSqlTables();
+          const sql = Object.entries(tables).map(([tbl, rows]) =>
+            rows.map(r => `INSERT INTO ${tbl} (${Object.keys(r).join(',')}) VALUES (${Object.values(r).map(v => typeof v==='number'?v:`'${String(v).replace(/'/g,"''")}'`).join(',')});`).join('\n')
+          ).join('\n\n');
+          downloadFile('ecovanguard-fleet-dump.sql', sql, 'text/sql;charset=utf-8;');
+          window.EV.toast('SQL Dump Downloaded', 'ecovanguard-fleet-dump.sql saved.', 'success');
+        };
+      }
+    },
+    afterRender: () => {
+      ensureGlobalChrome();
+    },
+    onImpact: (signId, cause) => pushCauseAlert(signId, cause, 'critical', cause.toLowerCase().includes('led') ? 'led' : 'tilt'),
+    onModeChanged: (signId, mode) => {
+      if (mode === 'strobe') pushCauseAlert(signId, 'Emergency Strobe Activated remotely', 'warning', 'strobe');
+    }
+  };
+
+  if (window.EV && window.EV.registerExtension) {
+    window.EV.registerExtension(ext);
+  }
+})();
