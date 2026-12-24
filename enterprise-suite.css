@@ -322,3 +322,85 @@
   background: var(--bg-surface);
   margin-bottom: 12px;
 }
+
+/* ===== Live Camera Capture Modal & Verification Checklist ===== */
+.ent-cam-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ent-cam-backdrop.open { display: flex; }
+.ent-cam-modal {
+  width: min(560px, 100%);
+  border-radius: 18px;
+  border: 1px solid rgba(249, 115, 22, 0.5);
+  background: var(--bg-sidebar);
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.ent-cam-stage {
+  position: relative;
+  background: #000;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ent-cam-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ent-cam-reticle {
+  position: absolute;
+  width: 58%;
+  height: 70%;
+  border: 2px dashed #F97316;
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+.ent-cam-reticle span {
+  background: rgba(9, 13, 22, 0.82);
+  color: #FDBA74;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.ent-verify-report {
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+}
+.ent-verify-report.pass {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.1);
+}
+.ent-verify-report.reject {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: rgba(239, 68, 68, 0.12);
+}
+.ent-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  padding: 3px 0;
+}
