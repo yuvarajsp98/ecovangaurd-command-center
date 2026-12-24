@@ -1108,9 +1108,265 @@
     document.getElementById('entChatInput').onkeydown = e => { if (e.key === 'Enter') sendFn(); };
   }
 
+  // ===== DUAL STRUCTURAL ALERT CLASSIFICATION (MPU6050 HIT vs. POLE TILT) =====
+  // Alert Type A — CRITICAL: HIT / ACCIDENT (peakG > 2.5g OR angular jerk > 120 deg/s OR knockdown tilt > 35 deg)
+  // Alert Type B — WARNING: POLE TILT (static inclination 12 deg to 35 deg, low shock)
+  function ensureStructuralMeta() {
+    const st = window.EV.getState();
+    if (!ent.structuralMeta) ent.structuralMeta = {};
+    let seededNow = false;
+    // Seed EV-NH275-06 as a realistic Vehicle Hit / Accident (4.6g, 168 deg/s jerk, 64.0 deg knockdown)
+    const hitPole = st.signs.find(s => s.id === 'EV-NH275-06');
+    if (hitPole && hitPole.status === 'damaged' && !ent.structuralMeta['EV-NH275-06']) {
+      hitPole.t.tilt = 64.0;
+      hitPole.t.g = 4.6;
+      hitPole.mode = 'strobe';
+      hitPole.fault = 'CRITICAL: HIT / ACCIDENT — Peak 4.6g | Jerk 168°/s | Knockdown 64.0°';
+      ent.structuralMeta['EV-NH275-06'] = {
+        kind: 'hit',
+        peakG: 4.6,
+        jerkDegS: 168,
+        knockdownDeg: 64.0,
+        ts: '2026-12-23 21:41:12 IST',
+        priority: 'Emergency Highway Patrol + Crane Retrieval'
+      };
+      const inc = st.incidents.find(i => i.signId === 'EV-NH275-06' && i.stage < 5);
+      if (inc) {
+        inc.faultType = 'HIT / ACCIDENT';
+        inc.reading = 'Peak 4.6g | Jerk 168°/s | Knockdown 64.0°';
+      }
+      window.EV.saveState();
+      saveEnt();
+      seededNow = true;
+    }
+    return seededNow;
+  }
+
+  function classifyPole(sign) {
+    const meta = (ent.structuralMeta || {})[sign.id];
+    const absTilt = Math.abs(sign.t.tilt);
+    if (sign.status === 'healthy' || sign.mode === 'maintenance') return 'none';
+    if (meta && meta.kind === 'hit' && (absTilt > 35 || meta.peakG > 2.5)) return 'hit';
+    if (sign.t.g > 2.5 || absTilt > 35 || (meta && meta.jerkDegS > 120)) return 'hit';
+    if (meta && meta.kind === 'tilt' && absTilt >= 12) return 'tilt';
+    if (absTilt >= 12 && absTilt <= 35) return 'tilt';
+    return 'none';
+  }
+
+  function triggerVehicleHit(signId, peakG = 4.6, jerk = 168, knockdownDeg = 64.0) {
+    const st = window.EV.getState();
+    const s = st.signs.find(x => x.id === signId);
+    if (!s) return;
+    const ts = new Date().toLocaleString('en-IN', { hour12: false });
+    s.t.tilt = knockdownDeg;
+    s.t.g = peakG;
+    s.mode = 'strobe'; // Automatic 250ms Emergency Orange Hazard Strobe
+    s.status = 'damaged';
+    s.fault = `CRITICAL: HIT / ACCIDENT — Peak ${peakG.toFixed(1)}g | Jerk ${jerk}°/s | Knockdown ${knockdownDeg.toFixed(1)}°`;
+    if (!ent.structuralMeta) ent.structuralMeta = {};
+    ent.structuralMeta[s.id] = {
+      kind: 'hit',
+      peakG,
+      jerkDegS: jerk,
+      knockdownDeg,
+      ts,
+      priority: 'Emergency Highway Patrol + Crane Retrieval'
+    };
+    st.incidents.unshift({
+      id: 'HIT-2026-' + Math.floor(100 + Math.random() * 899),
+      signId: s.id,
+      signName: s.name,
+      faultType: 'HIT / ACCIDENT',
+      severity: 'critical',
+      reading: `Peak ${peakG.toFixed(1)}g | Jerk ${jerk}°/s | Knockdown ${knockdownDeg.toFixed(1)}°`,
+      stage: 1,
+      tech: 'Highway Patrol + Crane Unit',
+      spares: ['Anchor Base Bolts (M16 Set)', 'Amber LED Matrix Strip (24W)'],
+      history: [`${ts} — CRITICAL HIT detected (250ms orange strobe auto-activated)`]
+    });
+    window.EV.addLog(s.id, `CRITICAL HIT / ACCIDENT: ${peakG.toFixed(1)}g, ${knockdownDeg.toFixed(1)}° knockdown (Patrol + Crane)`, 'ALERT');
+    pushCauseAlert(s.id, `HIT / ACCIDENT — ${peakG.toFixed(1)}g impact, ${knockdownDeg.toFixed(1)}° knockdown`, 'critical', 'tilt');
+    window.EV.saveState(); saveEnt();
+    window.EV.toast(`CRITICAL HIT: ${s.id}`, `${peakG.toFixed(1)}g | ${knockdownDeg.toFixed(1)}° knockdown. 250ms strobe ON.`, 'error');
+    window.EV.render();
+  }
+
+  function triggerGradualTilt(signId, tiltDeg = 19.4, peakG = 0.22) {
+    const st = window.EV.getState();
+    const s = st.signs.find(x => x.id === signId);
+    if (!s) return;
+    const ts = new Date().toLocaleString('en-IN', { hour12: false });
+    s.t.tilt = tiltDeg;
+    s.t.g = peakG;
+    s.status = 'low-battery'; // Amber warning tier
+    s.fault = `WARNING: POLE TILT — Static inclination ${tiltDeg.toFixed(1)}° (12°–35° range, low shock ${peakG.toFixed(2)}g)`;
+    if (!ent.structuralMeta) ent.structuralMeta = {};
+    ent.structuralMeta[s.id] = {
+      kind: 'tilt',
+      peakG,
+      jerkDegS: 14,
+      knockdownDeg: tiltDeg,
+      ts,
+      priority: 'Leveling / Anchor-Bolt Crew (Scheduled)'
+    };
+    st.incidents.unshift({
+      id: 'TLT-2026-' + Math.floor(100 + Math.random() * 899),
+      signId: s.id,
+      signName: s.name,
+      faultType: 'POLE TILT (Gradual)',
+      severity: 'warning',
+      reading: `Static Tilt ${tiltDeg.toFixed(1)}° | Shock ${peakG.toFixed(2)}g`,
+      stage: 1,
+      tech: 'Unassigned',
+      spares: ['Anchor Base Bolts (M16 Set)'],
+      history: [`${ts} — Gradual pole lean detected (${tiltDeg.toFixed(1)}°, <2.5g)`]
+    });
+    window.EV.addLog(s.id, `WARNING POLE TILT: ${tiltDeg.toFixed(1)}° gradual drift`, 'INFO');
+    pushCauseAlert(s.id, `POLE TILT — Static lean ${tiltDeg.toFixed(1)}° (no impact shock)`, 'warning', 'tilt');
+    window.EV.saveState(); saveEnt();
+    window.EV.toast(`WARNING: ${s.id} Pole Tilt`, `Gradual ${tiltDeg.toFixed(1)}° lean. Leveling crew recommended.`, 'warning');
+    window.EV.render();
+  }
+
+  function renderHitBannerAndOverlays() {
+    if (ensureStructuralMeta()) {
+      setTimeout(() => window.EV.render(), 0);
+    }
+    const st = window.EV.getState();
+    const hits = st.signs.filter(s => classifyPole(s) === 'hit');
+    const tilts = st.signs.filter(s => classifyPole(s) === 'tilt');
+
+    const slot = document.getElementById('entHitBannerSlot');
+    if (slot) {
+      if (hits.length === 0) {
+        slot.innerHTML = '';
+      } else {
+        const s = hits[0];
+        const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, jerkDegS: 140, knockdownDeg: s.t.tilt, ts: new Date().toLocaleTimeString('en-IN') };
+        slot.innerHTML = `
+          <div class="ent-hit-banner">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <span style="font-size:15px;">🚨</span>
+              <strong>CRITICAL: HIT / ACCIDENT — ${s.id} (${s.name})</strong>
+              <span class="ent-hit-chip">Peak: ${Number(m.peakG).toFixed(1)}g</span>
+              <span class="ent-hit-chip">Knockdown: ${Math.abs(s.t.tilt).toFixed(1)}°</span>
+              <span class="ent-hit-chip">Jerk: ${m.jerkDegS || 168}°/s</span>
+              <span class="ent-hit-chip">Strobe: 250ms ON</span>
+              <span class="ent-hit-chip">${m.ts}</span>
+            </div>
+            <div style="display:flex;gap:7px;align-items:center;">
+              <button class="btn-outline" id="entBannerPatrol" style="background:#fff;color:#991B1B;border:none;font-weight:800;">🚓 Dispatch Patrol + Crane</button>
+              <button class="btn-outline" id="entBannerInspect" style="background:rgba(0,0,0,.3);color:#fff;border-color:rgba(255,255,255,.4);">Inspect</button>
+            </div>
+          </div>`;
+        document.getElementById('entBannerInspect').onclick = () => window.EV.inspectSign(s.id);
+        document.getElementById('entBannerPatrol').onclick = () => {
+          pushCauseAlert(s.id, 'Emergency Highway Patrol + Crane Retrieval Dispatched', 'critical', 'tilt');
+          window.EV.toast('Patrol + Crane Dispatched', `Priority dispatch sent for ${s.id} (${s.name}).`, 'error');
+        };
+      }
+    }
+
+    // Upgrade map pins: crimson shockwave ring for HIT, steady amber halo for POLE TILT
+    hits.forEach(s => {
+      const pin = document.querySelector(`g[data-pin="${s.id}"]`);
+      if (pin && !pin.querySelector('.ent-pin-shockwave')) {
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('r', '18');
+        ring.setAttribute('fill', 'none');
+        ring.setAttribute('stroke', '#EF4444');
+        ring.setAttribute('stroke-width', '2.5');
+        ring.setAttribute('class', 'ent-pin-shockwave');
+        pin.insertBefore(ring, pin.firstChild);
+      }
+    });
+    tilts.forEach(s => {
+      const pin = document.querySelector(`g[data-pin="${s.id}"]`);
+      if (pin) {
+        const halo = pin.querySelector('.pin-halo');
+        if (halo) { halo.setAttribute('stroke', '#F59E0B'); halo.setAttribute('fill', '#F59E0B'); }
+      }
+    });
+
+    // Apply 250ms Emergency Orange Hazard Strobe on inspected HIT signboard preview
+    const drawer = document.getElementById('drawerPanel');
+    const selId = window.EV.getUI().selectedId;
+    if (drawer && selId) {
+      const sel = st.signs.find(x => x.id === selId);
+      const signBox = drawer.querySelector('.twin-sign');
+      if (signBox && sel && classifyPole(sel) === 'hit' && sel.mode === 'strobe') {
+        signBox.classList.add('ent-strobe-250');
+      }
+    }
+  }
+
+  function renderStructuralPage() {
+    ensureStructuralMeta();
+    const st = window.EV.getState();
+    const hits = st.signs.filter(s => classifyPole(s) === 'hit');
+    const tilts = st.signs.filter(s => classifyPole(s) === 'tilt');
+    const signOpts = st.signs.map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+    const sampleJson = JSON.stringify({ pole: 'EV-NH275-03', event: 'HIT_ACCIDENT', totalG: 4.8, jerkDegS: 175, tiltDeg: 61.5 });
+    return `
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div class="card pad" style="border-color:rgba(239,68,68,.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="ent-badge-hit">🚨 CRITICAL: HIT / ACCIDENT (${hits.length})</span>
+            <span class="mono" style="font-size:10px;color:#FCA5A5;">&gt;2.5g • Jerk &gt;120°/s • &gt;35°</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin:8px 0;">Auto-activates 250ms Emergency Orange Hazard Strobe + Highway Patrol &amp; Crane Retrieval priority.</div>
+          ${hits.length === 0 ? '<div class="stat-mini" style="color:#10B981;font-weight:700;">No active vehicle impact accidents.</div>' :
+            hits.map(s => {
+              const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, jerkDegS: 168, knockdownDeg: s.t.tilt, ts: 'Live' };
+              return `<div class="stat-mini" style="border-left:3px solid #EF4444;margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;"><strong class="mono">${s.id} — ${s.name}</strong><span class="ent-badge-hit">250ms STROBE</span></div>
+                <div class="mono" style="font-size:11px;margin-top:4px;color:#FCA5A5;">Peak Impact: ${Number(m.peakG).toFixed(1)}g • Knockdown: ${Math.abs(s.t.tilt).toFixed(1)}° • Jerk: ${m.jerkDegS || 168}°/s</div>
+                <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${m.ts} • Priority: Emergency Patrol + Crane</div>
+                <button class="act-chip red" style="margin-top:6px;" data-sa-inspect="${s.id}">Inspect Digital Twin</button>
+              </div>`;
+            }).join('')}
+        </div>
+
+        <div class="card pad" style="border-color:rgba(245,158,11,.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="ent-badge-tilt">📐 WARNING: POLE TILT (${tilts.length})</span>
+            <span class="mono" style="font-size:10px;color:#FCD34D;">12°–35° static • &lt;2.5g</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin:8px 0;">Gradual inclination from soil settling or storm wind. Routes to scheduled anchor-bolt leveling crew (no emergency crane).</div>
+          ${tilts.length === 0 ? '<div class="stat-mini" style="color:var(--text-muted);">No gradual pole tilts detected.</div>' :
+            tilts.map(s => {
+              const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, ts: 'Live' };
+              return `<div class="stat-mini" style="border-left:3px solid #F59E0B;margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;"><strong class="mono">${s.id} — ${s.name}</strong><span class="ent-badge-tilt">LEVELING CREW</span></div>
+                <div class="mono" style="font-size:11px;margin-top:4px;color:#FCD34D;">Inclination: ${Math.abs(s.t.tilt).toFixed(1)}° • Shock: ${Number(m.peakG).toFixed(2)}g</div>
+                <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${m.ts} • Scheduled structural realignment</div>
+                <button class="act-chip orange" style="margin-top:6px;" data-sa-inspect="${s.id}">Inspect Digital Twin</button>
+              </div>`;
+            }).join('')}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+          <span class="section-label">Simulate Dual MPU6050 Structural Events</span>
+          <select id="saTarget" class="ent-input mono">${signOpts}</select>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="saHitBtn" class="btn-danger">💥 Simulate Vehicle Hit (4.6g / 64°)</button>
+            <button id="saTiltBtn" class="act-chip orange" style="padding:8px 13px;font-size:12px;">📐 Simulate Gradual Tilt (19.4° / 0.22g)</button>
+          </div>
+        </div>
+        <div class="card pad" style="display:flex;flex-direction:column;gap:8px;">
+          <span class="section-label">Live ESP32 Hardware Sync (Paste JSON Payload)</span>
+          <textarea id="saEspJson" class="ent-sql-area" style="min-height:66px;">${sampleJson}</textarea>
+          <button id="saEspSyncBtn" class="btn-primary" style="align-self:flex-start;">🔌 Ingest ESP32 MPU6050 Event</button>
+        </div>
+      </div>`;
+  }
+
   // ===== REGISTER EXTENSION WITH BASE APP =====
   const ext = {
     navItems: [
+      { id: 'structural', label: 'Hit vs. Tilt Alerts', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' },
       { id: 'crew', label: 'Crew & AI Proof', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
       { id: '3d', label: '3D Twin & Video', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
       { id: 'gmaps', label: 'Google Maps', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' },
@@ -1118,8 +1374,9 @@
       { id: 'webhooks', label: 'Alerts & Webhooks', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
       { id: 'sql', label: 'SQL Database', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>' }
     ],
-    hasTab: tab => ['crew', '3d', 'gmaps', 'export', 'webhooks', 'sql'].includes(tab),
+    hasTab: tab => ['structural', 'crew', '3d', 'gmaps', 'export', 'webhooks', 'sql'].includes(tab),
     renderTab: tab => {
+      if (tab === 'structural') return renderStructuralPage();
       if (tab === 'crew') return renderCrewPortal();
       if (tab === '3d') return render3DStudioPage();
       if (tab === 'gmaps') return renderGoogleMapsPage();
@@ -1129,6 +1386,27 @@
       return '';
     },
     bindTab: (tab, ws) => {
+      if (tab === 'structural') {
+        ws.querySelectorAll('[data-sa-inspect]').forEach(b => b.onclick = () => window.EV.inspectSign(b.dataset.saInspect));
+        document.getElementById('saHitBtn').onclick = () => triggerVehicleHit(document.getElementById('saTarget').value, 4.6, 168, 64.0);
+        document.getElementById('saTiltBtn').onclick = () => triggerGradualTilt(document.getElementById('saTarget').value, 19.4, 0.22);
+        document.getElementById('saEspSyncBtn').onclick = () => {
+          try {
+            const p = JSON.parse(document.getElementById('saEspJson').value);
+            if (p.event === 'HIT_ACCIDENT' || Number(p.totalG) > 2.5) {
+              triggerVehicleHit(p.pole, Number(p.totalG) || 4.6, Number(p.jerkDegS) || 175, Number(p.tiltDeg) || 61.5);
+            } else if (p.event === 'SUSTAINED_TILT' || (Number(p.tiltDeg) >= 12 && Number(p.tiltDeg) <= 35)) {
+              triggerGradualTilt(p.pole, Number(p.tiltDeg) || 19.0, Number(p.totalG) || 0.2);
+            } else if (p.event === 'TILT_CLEARED') {
+              const inc = window.EV.getState().incidents.find(i => i.signId === p.pole && i.stage < 5);
+              if (ent.structuralMeta) delete ent.structuralMeta[p.pole];
+              window.EV.restoreSign(p.pole, inc?.id || '', 'ESP32 hardware confirmed upright (TILT_CLEARED)');
+            }
+          } catch {
+            window.EV.toast('Invalid JSON', 'Check ESP32 payload syntax.', 'error');
+          }
+        };
+      }
       if (tab === 'crew') {
         const sw = document.getElementById('entSwitchRoleBtn');
         if (sw) sw.onclick = () => { ent.role = ent.role === 'manager' ? 'crew' : 'manager'; saveEnt(); updateHeaderWidgets(); window.EV.render(); };
@@ -1290,6 +1568,7 @@
     },
     afterRender: () => {
       ensureGlobalChrome();
+      renderHitBannerAndOverlays();
     },
     onImpact: (signId, cause) => pushCauseAlert(signId, cause, 'critical', cause.toLowerCase().includes('led') ? 'led' : 'tilt'),
     onModeChanged: (signId, mode) => {
