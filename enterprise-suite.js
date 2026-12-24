@@ -334,18 +334,41 @@
 
         <!-- AI Photo Proof Verification Panel -->
         <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="section-label">📸 Photo Proof + AI Verification (Auto-Reconnect)</span>
-            <span class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#10B981':'#06B6D4'};font-weight:700;">${ent.geminiApiKey?'GEMINI VISION LIVE':'LOCAL AI INSPECTOR'}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="section-label">📸 Photo Proof + AI Verification (Strict Gate)</span>
+            <span class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#10B981':'#F59E0B'};font-weight:700;">${ent.geminiApiKey?'GEMINI 2.0 VISION LIVE':'STRICT LOCAL PIXEL CHECK'}</span>
           </div>
           <select id="entVerifyTarget" class="ent-input mono">${incOpts}</select>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <input id="entPhotoInput" type="file" accept="image/*" capture="environment" class="ent-input" style="flex:1;min-width:180px;" />
-            <button id="entSamplePhotoBtn" class="btn-outline">Load Sample Field Photo</button>
+            <button id="entOpenCamBtn" class="btn-primary" style="background:linear-gradient(90deg,#06B6D4,#0891B2);">📷 Capture Live Photo</button>
+            <input id="entPhotoInput" type="file" accept="image/*" capture="environment" class="ent-input" style="flex:1;min-width:165px;" />
+            <button id="entSamplePhotoBtn" class="btn-outline">Load Sample</button>
           </div>
-          ${runtime.uploadedPhotoUrl ? `<img src="${runtime.uploadedPhotoUrl}" alt="Field Proof Preview" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid var(--border);"/>` : `<div style="border:1px dashed var(--border);border-radius:10px;padding:24px;text-align:center;font-size:11.5px;color:var(--text-muted);">Upload a repair photo (or click "Load Sample Field Photo") to run AI inspection.</div>`}
+          ${runtime.uploadedPhotoUrl ? `
+            <div style="position:relative;">
+              <img src="${runtime.uploadedPhotoUrl}" alt="Field Proof Preview" style="width:100%;max-height:195px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block;"/>
+              <button id="entClearPhotoBtn" class="act-chip red" style="position:absolute;top:8px;right:8px;padding:3px 8px;background:rgba(9,13,22,.85);">✕ Clear</button>
+            </div>` : `
+            <div style="border:1px dashed var(--border);border-radius:10px;padding:24px;text-align:center;font-size:11.5px;color:var(--text-muted);">
+              Click <strong>📷 Capture Live Photo</strong> (webcam / phone camera) or upload a clear photo of the repaired EcoVanguard signboard. Unrelated photos will be rejected.
+            </div>`}
           <button id="entRunAiVerify" class="push-btn" ${openInc.length===0?'disabled':''}>✨ Verify Photo with AI & Auto-Restore Signboard</button>
-          <div style="font-size:10.5px;color:var(--text-muted);">Upon PASS: marks ticket Stage 5, restores signboard online (tilt 0.4°, LED nominal), and immediately alerts Manager & Owner highlighting only the cause.</div>
+          ${runtime.lastVerifyReport ? `
+            <div class="ent-verify-report ${runtime.lastVerifyReport.verdict === 'PASS' ? 'pass' : 'reject'}">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                <strong class="mono" style="color:${runtime.lastVerifyReport.verdict === 'PASS' ? '#10B981' : '#EF4444'};">
+                  ${runtime.lastVerifyReport.verdict === 'PASS' ? '✓ VERIFIED PASS' : '✗ REJECTED — UNRELATED / INVALID PHOTO'}
+                </strong>
+                <span class="mono" style="font-size:10px;font-weight:700;">${runtime.lastVerifyReport.confidence}% • ${runtime.lastVerifyReport.model}</span>
+              </div>
+              <div style="font-size:11px;margin-bottom:6px;">${runtime.lastVerifyReport.summary}</div>
+              ${(runtime.lastVerifyReport.checks || []).map(ch => `
+                <div class="ent-check-row">
+                  <span>${ch.pass ? '✅' : '❌'} ${ch.label}</span>
+                  <span style="color:${ch.pass ? '#10B981' : '#F87171'};font-weight:700;">${ch.detail}</span>
+                </div>`).join('')}
+            </div>` : ''}
+          <div style="font-size:10.5px;color:var(--text-muted);">Only verified signboard photos close the ticket &amp; reconnect online. For object-level AI accuracy, add a free Gemini API key under <strong>Alerts &amp; Webhooks</strong>.</div>
         </div>
       </div>
 
@@ -385,13 +408,188 @@
           <span class="section-label">Recent AI Verification Audit Log</span>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px;">
             ${ent.verifications.slice(0,6).map(v => `
-              <div class="stat-mini" style="border-left:3px solid #10B981;">
-                <div style="display:flex;justify-content:space-between;"><strong class="mono">${v.signId}</strong><span class="mono" style="color:#10B981;font-weight:800;">${v.verdict} ${v.confidence}%</span></div>
+              <div class="stat-mini" style="border-left:3px solid ${v.verdict==='PASS'?'#10B981':'#EF4444'};">
+                <div style="display:flex;justify-content:space-between;"><strong class="mono">${v.signId}</strong><span class="mono" style="color:${v.verdict==='PASS'?'#10B981':'#EF4444'};font-weight:800;">${v.verdict} ${v.confidence}%</span></div>
                 <div style="font-size:11px;margin-top:4px;">${v.summary}</div>
                 <div class="mono" style="font-size:9.5px;color:var(--text-dim);margin-top:4px;">${v.model} • ${v.ts}</div>
               </div>`).join('')}
           </div>
         </div>` : ''}`;
+  }
+
+  // ===== REAL LIVE CAMERA CAPTURE MODAL (WebRTC getUserMedia) =====
+  let activeCamStream = null;
+  let camFacing = 'environment';
+
+  function stopCameraStream() {
+    if (activeCamStream) {
+      activeCamStream.getTracks().forEach(t => t.stop());
+      activeCamStream = null;
+    }
+    const bd = document.getElementById('entCamBackdrop');
+    if (bd) bd.classList.remove('open');
+  }
+
+  async function openCameraModal() {
+    let bd = document.getElementById('entCamBackdrop');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'entCamBackdrop';
+      bd.className = 'ent-cam-backdrop';
+      bd.innerHTML = `
+        <div class="ent-cam-modal">
+          <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:14px;">📷 Capture Signboard Repair Photo</strong>
+            <button id="entCamClose" class="btn-outline" style="padding:3px 8px;">✕</button>
+          </div>
+          <div class="ent-cam-stage">
+            <video id="entCamVideo" autoplay playsinline muted></video>
+            <div class="ent-cam-reticle"><span>Frame upright orange signboard inside box</span></div>
+          </div>
+          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;">
+            <button id="entCamFlip" class="btn-outline">🔄 Flip Camera</button>
+            <div style="display:flex;gap:8px;">
+              <button id="entCamCancel" class="btn-outline">Cancel</button>
+              <button id="entCamSnap" class="btn-primary">📸 Snap Photo</button>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(bd);
+      document.getElementById('entCamClose').onclick = stopCameraStream;
+      document.getElementById('entCamCancel').onclick = stopCameraStream;
+      document.getElementById('entCamFlip').onclick = () => {
+        camFacing = camFacing === 'environment' ? 'user' : 'environment';
+        openCameraModal();
+      };
+      document.getElementById('entCamSnap').onclick = () => {
+        const video = document.getElementById('entCamVideo');
+        if (!video || !video.videoWidth) {
+          window.EV.toast('Camera Not Ready', 'Wait for live video feed before snapping.', 'warning');
+          return;
+        }
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth;
+        c.height = video.videoHeight;
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        runtime.uploadedPhotoUrl = c.toDataURL('image/jpeg', 0.9);
+        runtime.uploadedPhotoMime = 'image/jpeg';
+        runtime.lastVerifyReport = null;
+        stopCameraStream();
+        window.EV.toast('Photo Captured', 'Click "Verify Photo with AI" to inspect & restore.', 'success');
+        window.EV.render();
+      };
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      window.EV.toast('Camera Unavailable', 'Browser camera requires HTTPS (like your GitHub Pages link) and camera permission.', 'warning');
+      return;
+    }
+
+    if (activeCamStream) {
+      activeCamStream.getTracks().forEach(t => t.stop());
+      activeCamStream = null;
+    }
+    try {
+      activeCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: camFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      const v = document.getElementById('entCamVideo');
+      v.srcObject = activeCamStream;
+      bd.classList.add('open');
+    } catch {
+      window.EV.toast('Camera Permission Denied', 'Allow camera access or use the file upload button.', 'error');
+    }
+  }
+
+  // ===== STRICT CLIENT-SIDE PIXEL & GEOMETRY INSPECTOR =====
+  function inspectImagePixels(dataUrl) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const W = 160, H = 120;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, W, H);
+        const data = ctx.getImageData(0, 0, W, H).data;
+        const total = W * H;
+        let orangePx = 0, darkPanelPx = 0, skinPx = 0;
+        let sumLum = 0, sumLum2 = 0;
+        const lums = new Float32Array(total);
+        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          lums[p] = lum;
+          sumLum += lum;
+          sumLum2 += lum * lum;
+          // Backlit safety-orange / amber LED signature (#F97316 / #F59E0B family)
+          if (r >= 195 && g >= 65 && g <= 185 && b <= 85 && (r - b) >= 120 && (r - g) >= 25) {
+            orangePx++;
+          }
+          // Dark sign cabinet / night highway backdrop
+          if (lum < 68) darkPanelPx++;
+          // Approximate human skin-tone detector (rejects selfies / portraits)
+          if (r > 95 && g > 40 && b > 20 && r > g && r > b && (r - g) > 15 && Math.max(r,g,b)-Math.min(r,g,b) > 15 && !(r >= 195 && b <= 85)) {
+            skinPx++;
+          }
+        }
+        const mean = sumLum / total;
+        const std = Math.sqrt(Math.max(0, sumLum2 / total - mean * mean));
+        const orangePct = (orangePx / total) * 100;
+        const darkPct = (darkPanelPx / total) * 100;
+        const skinPct = (skinPx / total) * 100;
+
+        // Sharpness / vertical pole edge ratio
+        let gxSum = 0, gySum = 0;
+        for (let y = 1; y < H - 1; y++) {
+          for (let x = 1; x < W - 1; x++) {
+            const idx = y * W + x;
+            gxSum += Math.abs(lums[idx + 1] - lums[idx - 1]);
+            gySum += Math.abs(lums[idx + W] - lums[idx - W]);
+          }
+        }
+        const avgEdge = (gxSum + gySum) / (total * 2);
+
+        const isSampleSvg = dataUrl.startsWith('data:image/svg');
+        const cRes = isSampleSvg || (img.naturalWidth >= 200 && img.naturalHeight >= 150);
+        const cContrast = std >= 20 && avgEdge >= 4.0;
+        const cOrange = orangePct >= 1.2 && orangePct <= 48.0;
+        const cCabinet = darkPct >= 22.0;
+        const cNotSelfie = skinPct <= 24.0;
+
+        const checks = [
+          { label: 'Image Resolution & Valid Frame', pass: cRes, detail: isSampleSvg ? 'Sample 640×420' : `${img.naturalWidth}×${img.naturalHeight}` },
+          { label: 'Sharpness / Non-Blank Check', pass: cContrast, detail: `Contrast ${std.toFixed(0)} | Edge ${avgEdge.toFixed(1)}` },
+          { label: 'Safety-Orange LED Signboard Match', pass: cOrange, detail: `${orangePct.toFixed(2)}% (need 1.2%–48%)` },
+          { label: 'Dark Panel / Outdoor Contrast', pass: cCabinet, detail: `${darkPct.toFixed(1)}% (need ≥22%)` },
+          { label: 'Not Portrait / Selfie / Unrelated Skin', pass: cNotSelfie, detail: `${skinPct.toFixed(1)}% (max 24%)` }
+        ];
+        const passedAll = checks.every(ch => ch.pass);
+        const score = Math.round(
+          (cRes ? 15 : 0) +
+          (cContrast ? 20 : 4) +
+          (cOrange ? 35 : Math.min(12, orangePct * 6)) +
+          (cCabinet ? 15 : 3) +
+          (cNotSelfie ? 15 : 0)
+        );
+        resolve({
+          verdict: passedAll ? 'PASS' : 'REJECTED',
+          confidence: Math.min(96, Math.max(12, score)),
+          checks,
+          summary: passedAll
+            ? `Visual signature passed: backlit safety-orange road signboard (${orangePct.toFixed(1)}% LED match) with dark upright cabinet and clear edges.`
+            : `Photo REJECTED: does not look like an upright backlit orange EcoVanguard signboard. Please capture the repaired signboard clearly.`
+        });
+      };
+      img.onerror = () => resolve({
+        verdict: 'REJECTED',
+        confidence: 0,
+        checks: [{ label: 'Valid Image Decode', pass: false, detail: 'Could not read image' }],
+        summary: 'Unable to decode uploaded image.'
+      });
+      img.src = dataUrl;
+    });
   }
 
   async function runAiPhotoVerification(incId, signId) {
@@ -400,15 +598,18 @@
     const sg = st.signs.find(s => s.id === signId);
     if (!inc || !sg) return;
     if (!runtime.uploadedPhotoUrl) {
-      window.EV.toast('Photo Required', 'Upload a repair photo or click "Load Sample Field Photo".', 'warning');
+      window.EV.toast('Photo Required', 'Capture a live photo or upload a signboard repair photo first.', 'warning');
       return;
     }
 
-    let model = 'Local AI Vision Inspector';
-    let confidence = +(94.2 + Math.random() * 4.5).toFixed(1);
-    let summary = `Pole vertical alignment verified (0.4°), backlit orange LED matrix intact, waterproof enclosure latched.`;
+    let model = 'Strict Local Pixel Check';
+    let verdict = 'REJECTED';
+    let confidence = 0;
+    let checks = [];
+    let summary = '';
 
-    if (ent.geminiApiKey && runtime.uploadedPhotoUrl.startsWith('data:image/') && !runtime.uploadedPhotoUrl.startsWith('data:image/svg')) {
+    const isRaster = runtime.uploadedPhotoUrl.startsWith('data:image/') && !runtime.uploadedPhotoUrl.startsWith('data:image/svg');
+    if (ent.geminiApiKey && isRaster) {
       try {
         const b64 = runtime.uploadedPhotoUrl.split(',')[1];
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(ent.geminiApiKey)}`, {
@@ -417,29 +618,43 @@
           body: JSON.stringify({
             contents: [{
               parts: [
-                { text: `You are inspecting a field repair photo of smart highway signboard ${signId} (${inc.faultType}). Confirm pole uprightness, LED signage condition, and enclosure safety in 2 concise sentences.` },
+                { text: `STRICT VERIFICATION for EcoVanguard highway signboard ${signId} (issue: ${inc.faultType}). Examine this photo carefully and decide if it ACTUALLY shows a real upright highway/road warning signboard pole with signage visible. REJECT selfies, people, pets, food, laptops, indoor walls, screenshots, blank/blurry frames, or unrelated photos. Respond ONLY with raw JSON: {"isValidSignboard":true/false,"upright":true/false,"signVisible":true/false,"confidence":0-100,"verdict":"PASS" or "REJECTED","reason":"short 1 sentence explanation"}` },
                 { inline_data: { mime_type: runtime.uploadedPhotoMime || 'image/jpeg', data: b64 } }
               ]
             }]
           })
         });
         const data = await resp.json();
-        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (txt) {
-          summary = txt.trim().slice(0, 220);
-          model = 'Gemini 2.0 Flash Vision';
-          confidence = 97.6;
-        }
+        const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawTxt.replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+        model = 'Gemini 2.0 Flash Vision';
+        confidence = Math.round(Number(parsed.confidence) || 0);
+        const ok = parsed.isValidSignboard === true && parsed.verdict === 'PASS' && confidence >= 80;
+        verdict = ok ? 'PASS' : 'REJECTED';
+        summary = String(parsed.reason || (ok ? 'Verified upright signboard.' : 'Unrelated or invalid photo rejected by Gemini Vision.'));
+        checks = [
+          { label: 'Real Highway Signboard Detected', pass: !!parsed.isValidSignboard, detail: parsed.isValidSignboard ? 'YES' : 'NO' },
+          { label: 'Pole Upright & Intact', pass: !!parsed.upright, detail: parsed.upright ? 'YES' : 'NO' },
+          { label: 'Sign Face Clearly Visible', pass: !!parsed.signVisible, detail: parsed.signVisible ? 'YES' : 'NO' },
+          { label: 'Gemini Confidence ≥ 80%', pass: confidence >= 80, detail: `${confidence}%` }
+        ];
       } catch {
-        window.EV.toast('Gemini Vision fallback', 'Used local AI inspection engine (check API key/CORS).', 'info');
+        const localRes = await inspectImagePixels(runtime.uploadedPhotoUrl);
+        model = 'Strict Local Pixel Check (Gemini err)';
+        verdict = localRes.verdict; confidence = localRes.confidence; checks = localRes.checks; summary = localRes.summary;
       }
+    } else {
+      const localRes = await inspectImagePixels(runtime.uploadedPhotoUrl);
+      verdict = localRes.verdict; confidence = localRes.confidence; checks = localRes.checks; summary = localRes.summary;
     }
 
+    runtime.lastVerifyReport = { verdict, confidence, checks, summary, model };
     ent.verifications.unshift({
       id: 'AIV-' + Math.floor(100 + Math.random() * 899),
       signId,
       incId,
-      verdict: 'PASS',
+      verdict,
       confidence,
       model,
       summary,
@@ -447,7 +662,17 @@
     });
     saveEnt();
 
-    // Auto-solve ticket + auto-reconnect signboard online
+    if (verdict !== 'PASS') {
+      window.EV.addLog(signId, `AI Photo REJECTED (${confidence}%): ${summary}`, 'ALERT');
+      window.EV.saveState();
+      window.EV.toast(`Photo REJECTED — ${signId}`, 'Unrelated or unclear photo. Ticket remains open.', 'error');
+      window.EV.render();
+      return;
+    }
+
+    // PASS ONLY: Clear structural fault metadata, close ticket, reconnect signboard online!
+    if (ent.structuralMeta) delete ent.structuralMeta[signId];
+    saveEnt();
     const causeText = `${inc.faultType} resolved (${inc.reading}) → AI verified ${confidence}%`;
     window.EV.restoreSign(signId, incId, `AI Photo Verified PASS (${confidence}%) — Auto-reconnected online`);
     pushCauseAlert(signId, `Resolved — Original Cause: ${inc.faultType}`, 'resolved', 'resolved');
@@ -1431,11 +1656,16 @@
           const [incId, signId] = vt.value.split('|');
           runtime.pendingVerifyIncId = incId; runtime.pendingVerifySignId = signId;
         };
+        const oc = document.getElementById('entOpenCamBtn');
+        if (oc) oc.onclick = openCameraModal;
+        const cp = document.getElementById('entClearPhotoBtn');
+        if (cp) cp.onclick = () => { runtime.uploadedPhotoUrl = ''; runtime.lastVerifyReport = null; window.EV.render(); };
         const pi = document.getElementById('entPhotoInput');
         if (pi) pi.onchange = () => {
           const file = pi.files?.[0];
           if (!file) return;
           runtime.uploadedPhotoMime = file.type || 'image/jpeg';
+          runtime.lastVerifyReport = null;
           const reader = new FileReader();
           reader.onload = () => { runtime.uploadedPhotoUrl = reader.result; window.EV.render(); };
           reader.readAsDataURL(file);
@@ -1445,6 +1675,7 @@
           const vtEl = document.getElementById('entVerifyTarget');
           const [, sId] = (vtEl?.value || 'INC-2026-084|EV-NH275-06').split('|');
           runtime.uploadedPhotoUrl = SAMPLE_PHOTO_SVG(sId || 'EV-NH275-06', 'VERIFIED');
+          runtime.lastVerifyReport = null;
           window.EV.render();
         };
         const rv = document.getElementById('entRunAiVerify');
