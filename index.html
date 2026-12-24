@@ -490,6 +490,7 @@
           </div>
         </div>
         <div id="kpiRow" class="topbar-row2"></div>
+        <div id="entHitBannerSlot"></div>
       </header>
 
       <main id="workspace" class="workspace"></main>
@@ -1604,7 +1605,7 @@
             s.t.soc = +clamp(s.t.soc + netW*0.015 - drain, 4, 100).toFixed(1);
             s.t.v = +clamp(5.6 + (s.t.soc/100)*1.38, 5.5, 7.1).toFixed(2);
             s.t.hb = s.mode==='rebooting'?0:clamp(s.t.hb + (Math.random()>0.5?-2:2), 2, 28);
-            s.t.g = +(s.t.tilt>15 ? 0.45+Math.random()*0.35 : 0.04+Math.random()*0.08).toFixed(2);
+            s.t.g = s.t.g > 2.5 ? s.t.g : +(s.t.tilt>15 ? 0.12+Math.random()*0.22 : 0.04+Math.random()*0.08).toFixed(2);
           }
           // Realistic monsoon autonomy using adaptive duty-cycle average load
           const packWh = (s.t.soc / 100) * 76.8;
@@ -1667,6 +1668,7 @@
           const busy = active && active.closest('#drawerPanel') && (active.tagName === 'INPUT' || active.tagName === 'SELECT');
           if (!busy) renderDrawer();
         }
+        if (window.EV_ENT && window.EV_ENT.afterRender) window.EV_ENT.afterRender();
       }
 
       function tickTelemetry() {
