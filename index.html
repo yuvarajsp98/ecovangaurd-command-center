@@ -644,7 +644,7 @@
 
       let state = loadState();
       let ui = {
-        tab: 'overview',
+        tab: 'home',
         corridor: 'All',
         search: '',
         selectedId: null,
@@ -1807,7 +1807,12 @@
         registerExtension: (ext) => {
           window.EV_ENT = ext;
           if (Array.isArray(ext.navItems)) {
-            ext.navItems.forEach(item => {
+            const topItems = ext.navItems.filter(i => i.id === 'home' || i.id === 'guide');
+            const restItems = ext.navItems.filter(i => i.id !== 'home' && i.id !== 'guide');
+            topItems.reverse().forEach(item => {
+              if (!NAV_ITEMS.find(n => n.id === item.id)) NAV_ITEMS.unshift(item);
+            });
+            restItems.forEach(item => {
               if (!NAV_ITEMS.find(n => n.id === item.id)) NAV_ITEMS.push(item);
             });
           }
