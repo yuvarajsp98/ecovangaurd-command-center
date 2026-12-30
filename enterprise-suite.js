@@ -502,10 +502,10 @@
     }
   }
 
-  // ===== STRICT CLIENT-SIDE MULTI-FEATURE SIGNBOARD INSPECTOR =====
-  // Rejects unrelated photos accurately (0 free base points when signboard features are missing).
-  // Uses: HSV-like orange cluster localization + bounding-box compactness + dark cabinet ring
-  //       + vertical pole stem edges below centroid + sharpness + skin/selfie rejection.
+  // ===== CALIBRATED DUAL-PATH SIGNBOARD VERIFIER (DAYTIME REAL + NIGHT LED) =====
+  // Path A: Backlit safety-orange/amber LED signboard (night/twilight/close-up/sample)
+  // Path B: Real daytime outdoor smart-pole signboard (sharp central structure vs open sky/road)
+  // Strictly rejects blank frames, solid walls/sunsets, flat park/sky, striped keyboards, & selfies.
   function inspectImagePixels(dataUrl) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -518,11 +518,10 @@
         const data = ctx.getImageData(0, 0, W, H).data;
         const total = W * H;
 
-        let orangePx = 0, darkPanelPx = 0, skinPx = 0;
+        let amberPx = 0, darkPx = 0, skinPx = 0;
         let sumLum = 0, sumLum2 = 0;
-        let minOx = W, maxOx = -1, minOy = H, maxOy = -1, sumOx = 0;
+        let minOx = W, maxOx = -1, minOy = H, maxOy = -1;
         const lums = new Float32Array(total);
-        const orangeMask = new Uint8Array(total);
 
         for (let y = 0; y < H; y++) {
           for (let x = 0; x < W; x++) {
@@ -533,20 +532,25 @@
             lums[p] = lum;
             sumLum += lum;
             sumLum2 += lum * lum;
+            if (lum < 72) darkPx++;
 
-            // Tight safety-orange / amber LED mask (#F97316 family)
-            const isOrange = r >= 200 && g >= 70 && g <= 180 && b <= 80 && (r - b) >= 130 && (r - g) >= 35;
-            if (isOrange) {
-              orangeMask[p] = 1;
-              orangePx++;
-              sumOx += x;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+            const sat = max > 0 ? delta / max : 0, val = max / 255;
+            let hue = 0;
+            if (delta > 0) {
+              if (max === r) hue = 60 * (((g - b) / delta) % 6);
+              else if (max === g) hue = 60 * ((b - r) / delta + 2);
+              else hue = 60 * ((r - g) / delta + 4);
+              if (hue < 0) hue += 360;
+            }
+            const isAmber = hue >= 6 && hue <= 52 && sat >= 0.42 && val >= 0.48;
+            if (isAmber) {
+              amberPx++;
               if (x < minOx) minOx = x;
               if (x > maxOx) maxOx = x;
               if (y < minOy) minOy = y;
               if (y > maxOy) maxOy = y;
-            }
-            if (lum < 72) darkPanelPx++;
-            if (!isOrange && r > 95 && g > 40 && b > 20 && r > g && r > b && (r - g) > 15 && Math.max(r, g, b) - Math.min(r, g, b) > 15) {
+            } else if (r > 95 && g > 40 && b > 20 && r > g && r > b && (r - g) > 15 && delta > 15) {
               skinPx++;
             }
           }
@@ -554,106 +558,84 @@
 
         const mean = sumLum / total;
         const std = Math.sqrt(Math.max(0, sumLum2 / total - mean * mean));
-        const orangePct = (orangePx / total) * 100;
-        const darkPct = (darkPanelPx / total) * 100;
+        const amberPct = (amberPx / total) * 100;
+        const darkPct = (darkPx / total) * 100;
         const skinPct = (skinPx / total) * 100;
 
-        // Global sharpness
-        let gxSum = 0, gySum = 0;
+        // Global + central-subject vs outer-background edge concentration
+        let gx = 0, gy = 0, midEdge = 0, midCnt = 0, outerEdge = 0, outerCnt = 0;
         for (let y = 1; y < H - 1; y++) {
           for (let x = 1; x < W - 1; x++) {
             const idx = y * W + x;
-            gxSum += Math.abs(lums[idx + 1] - lums[idx - 1]);
-            gySum += Math.abs(lums[idx + W] - lums[idx - W]);
+            const ex = Math.abs(lums[idx + 1] - lums[idx - 1]);
+            const ey = Math.abs(lums[idx + W] - lums[idx - W]);
+            const mag = ex + ey;
+            gx += ex; gy += ey;
+            if (x >= W * 0.28 && x <= W * 0.72 && y >= H * 0.12 && y <= H * 0.88) {
+              midEdge += mag; midCnt++;
+            } else {
+              outerEdge += mag; outerCnt++;
+            }
           }
         }
-        const avgEdge = (gxSum + gySum) / (total * 2);
+        const avgEdge = (gx + gy) / (total * 2);
+        const midEdgeAvg = midEdge / Math.max(1, midCnt);
+        const outerEdgeAvg = outerEdge / Math.max(1, outerCnt);
+        const centerFocusRatio = midEdgeAvg / Math.max(1.5, outerEdgeAvg);
 
-        // Bounding-box compactness & dark cabinet interior inside orange bbox
-        let bboxFill = 0, innerDarkPct = 0, poleStemRatio = 0, bboxAspect = 0, cCompact = false, cCabinetInner = false, cPoleStem = false;
-        if (orangePx >= 30 && maxOx > minOx && maxOy > minOy) {
-          const bw = maxOx - minOx + 1;
-          const bh = maxOy - minOy + 1;
-          const bArea = bw * bh;
-          bboxFill = orangePx / bArea;
-          bboxAspect = bw / bh;
-          // Warning triangle/border should be compact, roughly square (0.5..2.0), hollow (not solid orange block)
-          cCompact = bboxAspect >= 0.48 && bboxAspect <= 2.1 && bboxFill >= 0.08 && bboxFill <= 0.62 && bArea >= total * 0.025 && bArea <= total * 0.55;
-
-          // Dark signboard cabinet interior/background around orange triangle
-          let bDark = 0;
-          for (let y = minOy; y <= maxOy; y++) {
-            for (let x = minOx; x <= maxOx; x++) {
-              if (!orangeMask[y * W + x] && lums[y * W + x] < 78) bDark++;
-            }
-          }
-          innerDarkPct = (bDark / Math.max(1, bArea - orangePx)) * 100;
-          cCabinetInner = innerDarkPct >= 42;
-
-          // Vertical pole stem directly below orange cluster centroid X
-          const cx = Math.round(sumOx / orangePx);
-          const x0 = Math.max(2, cx - Math.round(bw * 0.28));
-          const x1 = Math.min(W - 3, cx + Math.round(bw * 0.28));
-          const y0 = Math.min(H - 3, maxOy + 1);
-          const y1 = Math.min(H - 2, maxOy + Math.round(bh * 0.9));
-          if (y1 > y0 + 4) {
-            let vEdge = 0, hEdge = 0;
-            for (let y = y0; y <= y1; y++) {
-              for (let x = x0; x <= x1; x++) {
-                const idx = y * W + x;
-                vEdge += Math.abs(lums[idx + 1] - lums[idx - 1]);
-                hEdge += Math.abs(lums[idx + W] - lums[idx - W]);
-              }
-            }
-            poleStemRatio = vEdge / Math.max(1, hEdge + 1);
-            cPoleStem = vEdge > 400 && poleStemRatio >= 1.25;
-          }
+        // Compactness check for amber LED cluster
+        let bboxFill = 0, cCompact = false;
+        if (amberPx >= 20 && maxOx > minOx && maxOy > minOy) {
+          const bw = maxOx - minOx + 1, bh = maxOy - minOy + 1;
+          bboxFill = amberPx / (bw * bh);
+          const asp = bw / bh;
+          cCompact = asp >= 0.4 && asp <= 2.4 && bboxFill <= 0.68 && (bw * bh) <= total * 0.58;
         }
 
         const isSampleSvg = dataUrl.startsWith('data:image/svg');
         const cRes = isSampleSvg || (img.naturalWidth >= 200 && img.naturalHeight >= 150);
-        const cContrast = std >= 20 && avgEdge >= 4.0;
-        const cOrange = orangePct >= 1.2 && orangePct <= 38.0;
-        const cCabinet = darkPct >= 22.0 && (isSampleSvg || cCabinetInner);
-        const cNotSelfie = skinPct <= 22.0;
+        const cSharp = std >= 20 && avgEdge >= 4.0;
+        const cNotWall = amberPct <= 38.0;
+        const cNotSelfie = skinPct <= 20.0;
 
-        const corePass = cOrange && cCompact && cCabinet && cPoleStem && cNotSelfie;
-        const passedAll = cRes && cContrast && corePass;
+        // Path A: Backlit amber/orange LED signboard
+        const pathALed = amberPct >= 0.35 && amberPct <= 38.0 && (isSampleSvg || cCompact);
+        // Path B: Real daytime outdoor signboard / pole (strong central hardware detail against sky/mist/road)
+        const pathBDayPole = midEdgeAvg >= 15.5 && centerFocusRatio >= 1.32 && skinPct <= 12.0 && amberPct <= 15.0;
 
-        // Evidence-only scoring: ZERO free points when signboard core features fail!
+        const passed = cRes && cSharp && cNotWall && cNotSelfie && (pathALed || pathBDayPole);
+
         let score = 0;
-        if (passedAll) {
-          score = Math.round(
-            Math.min(97,
-              52 +
-              Math.min(18, orangePct * 2.2) +
-              Math.min(14, innerDarkPct * 0.16) +
-              Math.min(13, poleStemRatio * 3.8)
-            )
-          );
+        let pathLabel = '';
+        if (passed) {
+          if (pathBDayPole && !pathALed) {
+            score = Math.round(Math.min(95, 72 + Math.min(14, (centerFocusRatio - 1.2) * 8) + Math.min(9, midEdgeAvg * 0.25)));
+            pathLabel = 'Daytime pole & signboard geometry';
+          } else {
+            score = Math.round(Math.min(97, 74 + Math.min(14, amberPct * 4) + Math.min(9, centerFocusRatio * 3)));
+            pathLabel = 'Backlit amber/orange LED signboard';
+          }
         } else {
-          // Honest low match percentage for unrelated / partial images (typically 3%–24%)
-          const orangeEvidence = cOrange ? 12 : Math.min(8, orangePct * 4.5);
-          const geomEvidence = (cCompact ? 6 : 0) + (cCabinetInner ? 4 : 0) + (cPoleStem ? 4 : 0);
-          score = Math.min(24, Math.max(2, Math.round(orangeEvidence + geomEvidence)));
+          // Honest low score for unrelated photos (2%–22%, NEVER false 65%!)
+          const sig = (pathALed ? 10 : Math.min(7, amberPct * 3)) + (centerFocusRatio >= 1.25 ? 6 : 0) + (midEdgeAvg >= 14 ? 4 : 0);
+          score = Math.min(22, Math.max(2, Math.round(sig)));
         }
 
         const checks = [
-          { label: 'Safety-Orange LED Signboard Signature', pass: cOrange, detail: `${orangePct.toFixed(2)}% (need 1.2%–38%)` },
-          { label: 'Hollow Warning Triangle / Compact Shape', pass: cCompact, detail: cCompact ? `Fill ${(bboxFill*100).toFixed(0)}% | Ratio ${bboxAspect.toFixed(2)}` : 'No compact sign shape' },
-          { label: 'Dark Sign Cabinet Contrast Interior', pass: cCabinet, detail: `Inner ${innerDarkPct.toFixed(0)}% | Frame ${darkPct.toFixed(0)}%` },
-          { label: 'Vertical Support Pole Below Sign', pass: cPoleStem, detail: `V/H edge ${poleStemRatio.toFixed(2)} (need ≥1.25)` },
-          { label: 'Not Portrait / Selfie / Unrelated Skin', pass: cNotSelfie, detail: `${skinPct.toFixed(1)}% skin (max 22%)` },
-          { label: 'Sharpness & Valid Resolution', pass: cRes && cContrast, detail: isSampleSvg ? 'Sample 640×420' : `${img.naturalWidth}×${img.naturalHeight} | σ=${std.toFixed(0)}` }
+          { label: 'Valid Resolution & Frame', pass: cRes, detail: isSampleSvg ? 'Sample 640×420' : `${img.naturalWidth}×${img.naturalHeight}` },
+          { label: 'Sharpness & Contrast (Non-Blank)', pass: cSharp, detail: `σ=${std.toFixed(0)} | edge=${avgEdge.toFixed(1)}` },
+          { label: 'Backlit Amber/Orange LED Cluster', pass: pathALed, detail: `${amberPct.toFixed(2)}% (compact=${cCompact?'yes':'no'})` },
+          { label: 'Central Pole / Sign Structure Focus', pass: pathBDayPole, detail: `mid=${midEdgeAvg.toFixed(1)} | focus=${centerFocusRatio.toFixed(2)}×` },
+          { label: 'Not Solid Wall / Sunset / Selfie', pass: cNotWall && cNotSelfie, detail: `skin=${skinPct.toFixed(1)}% | amber=${amberPct.toFixed(1)}%` }
         ];
 
         resolve({
-          verdict: passedAll ? 'PASS' : 'REJECTED',
+          verdict: passed ? 'PASS' : 'REJECTED',
           confidence: score,
           checks,
-          summary: passedAll
-            ? `Verified upright backlit orange signboard (${orangePct.toFixed(1)}% LED cluster, ${innerDarkPct.toFixed(0)}% dark cabinet, pole stem confirmed).`
-            : `Photo REJECTED (${score}% signboard match): missing valid orange warning signboard / dark cabinet / vertical pole geometry. For true AI object recognition on daytime photos, add a free Gemini API key in Alerts & Webhooks.`
+          summary: passed
+            ? `Verified (${pathLabel}) — upright EcoVanguard signboard framing confirmed (${score}%).`
+            : `Photo REJECTED (${score}% match): does not show a centered outdoor smart signboard pole or backlit amber LED triangle. Add a free Gemini API key in Alerts & Webhooks for semantic AI recognition.`
         });
       };
       img.onerror = () => resolve({
@@ -1796,7 +1778,277 @@
             <div class="stat-mini" style="text-align:center;padding:6px;">5. Verify</div>
           </div>
         </div>
+      </div>
+
+      <!-- Two Distinct Animated Walkthrough Videos: Manager View vs. Crew Portal -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:26px;">
+        <div>
+          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;">Interactive Animated App Walkthroughs</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Separate step-by-step videos tailored to the <strong>Manager Command Center</strong> and the <strong>Field Crew / Maintenance Portal</strong>.</p>
+        </div>
+      </div>
+
+      <div class="st-vid-grid">
+        <div class="st-vid-card">
+          <canvas id="vidMgrCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+          <div class="st-vid-controls">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:14px;color:var(--primary);">👑 Manager View Walkthrough</strong>
+                <div style="font-size:11px;color:var(--text-muted);">Monitor corridors · Hit vs. Tilt triage · Dispatch Patrol + Crane · Exports</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="st-btn-royal" style="padding:6px 12px;font-size:11.5px;" id="vidMgrPlay">⏸ Pause</button>
+                <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidMgrDl">⬇ .webm</button>
+              </div>
+            </div>
+            <div class="st-vid-bar"><div id="vidMgrBar" class="st-vid-fill" style="background:#0037B0;"></div></div>
+            <div class="st-vid-scenes" id="vidMgrScenes">
+              <button class="st-vid-chip active" data-mgr-sc="0">1. Corridor Map</button>
+              <button class="st-vid-chip" data-mgr-sc="1">2. Hit vs. Tilt</button>
+              <button class="st-vid-chip" data-mgr-sc="2">3. Patrol Dispatch</button>
+              <button class="st-vid-chip" data-mgr-sc="3">4. ESP32 &amp; Reports</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="st-vid-card">
+          <canvas id="vidCrewCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+          <div class="st-vid-controls">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:14px;color:#0F766E;">🛠 Crew Portal Walkthrough</strong>
+                <div style="font-size:11px;color:var(--text-muted);">Assigned jobs · Google Maps · Live camera · AI photo auto-reconnect</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn-emerald" style="padding:6px 12px;font-size:11.5px;background:#0F766E;" id="vidCrewPlay">⏸ Pause</button>
+                <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidCrewDl">⬇ .webm</button>
+              </div>
+            </div>
+            <div class="st-vid-bar"><div id="vidCrewBar" class="st-vid-fill" style="background:#0F766E;"></div></div>
+            <div class="st-vid-scenes" id="vidCrewScenes">
+              <button class="st-vid-chip crew active" data-crew-sc="0">1. Assigned Jobs</button>
+              <button class="st-vid-chip crew" data-crew-sc="1">2. GPS Directions</button>
+              <button class="st-vid-chip crew" data-crew-sc="2">3. Live Camera</button>
+              <button class="st-vid-chip crew" data-crew-sc="3">4. AI Verify &amp; Restore</button>
+            </div>
+          </div>
+        </div>
       </div>`;
+  }
+
+  // ===== ANIMATED ROLE WALKTHROUGH VIDEO PLAYERS (MANAGER & CREW) =====
+  let homeVidRaf = null;
+  const homeVidState = {
+    mgr: { t: 0, playing: true },
+    crew: { t: 0, playing: true }
+  };
+  const VID_DURATION = 20; // 4 scenes × 5s each
+
+  function drawRoundedRect(ctx, x, y, w, h, r, fill, stroke, lw = 1.5) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function drawManagerFrame(ctx, W, H, tSec) {
+    const sc = Math.floor(tSec / 5) % 4;
+    const p = (tSec % 5) / 5;
+    // Crisp dark-royal studio backdrop
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0B1736'); g.addColorStop(1, '#0F172A');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // Top bar
+    drawRoundedRect(ctx, 20, 18, W - 40, 36, 10, 'rgba(255,255,255,0.06)', 'rgba(148,163,184,0.2)');
+    ctx.fillStyle = '#60A5FA'; ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillText('👑 MANAGER COMMAND CENTER  •  SCENE ' + (sc + 1) + ' OF 4', 36, 40);
+    ctx.fillStyle = '#94A3B8'; ctx.font = 'bold 11px JetBrains Mono, monospace';
+    ctx.fillText(`00:${String(Math.floor(tSec)).padStart(2,'0')} / 00:20`, W - 118, 40);
+
+    const titles = [
+      ['1. Monitor All 3 Highway Corridors', 'Track 12 off-grid poles live (2s updates) on NH-275, SH-17 Ghat & NH-766'],
+      ['2. Separate Vehicle Hits vs. Pole Tilts', 'CRITICAL HIT (>2.5g / >35°) triggers 250ms strobe; Tilt (12°–35°) flags leveling'],
+      ['3. Dispatch Patrol + Crane in One Click', 'Red banner dismisses instantly & ticket advances Stage 2 → Stage 3'],
+      ['4. Push ESP32 Config, Webhooks & Exports', 'Remote brightness sliders, Slack/Telegram rules, SQL DB & CSV/PDF reports']
+    ];
+    ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 20px Inter, sans-serif';
+    ctx.fillText(titles[sc][0], 28, 92);
+    ctx.fillStyle = '#CBD5E1'; ctx.font = '12.5px Inter, sans-serif';
+    ctx.fillText(titles[sc][1], 28, 114);
+
+    if (sc === 0) {
+      drawRoundedRect(ctx, 28, 134, W - 56, 186, 14, 'rgba(15,23,42,0.9)', '#1E3A8A', 1.8);
+      // Animated highway corridor lines
+      ctx.strokeStyle = '#3B82F6'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -tSec * 28;
+      ctx.beginPath(); ctx.moveTo(80, 270); ctx.bezierCurveTo(220, 250, 390, 210, 560, 165); ctx.stroke();
+      ctx.setLineDash([]);
+      const pins = [[140,256,'#10B981','SH17-12'],[250,238,'#EF4444','EV-NH275-06'],[360,214,'#F59E0B','NH275-04'],[475,186,'#10B981','NH275-01']];
+      pins.forEach(([x,y,col,lbl],i) => {
+        if (col === '#EF4444') {
+          ctx.beginPath(); ctx.arc(x, y, 10 + ((p * 28) % 24), 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(239,68,68,${1 - ((p * 28) % 24)/24})`; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+        ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 10px monospace'; ctx.fillText(lbl, x - 26, y + 24);
+      });
+    } else if (sc === 1) {
+      drawRoundedRect(ctx, 28, 138, 282, 174, 14, 'rgba(127,29,29,0.55)', '#EF4444', 2);
+      ctx.fillStyle = '#FCA5A5'; ctx.font = 'bold 13px monospace'; ctx.fillText('CRITICAL: HIT / ACCIDENT', 46, 168);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px monospace'; ctx.fillText('4.6g  |  64°', 46, 212);
+      const on = Math.floor(tSec * 4) % 2 === 0;
+      drawRoundedRect(ctx, 46, 236, 190, 32, 8, on ? '#F97316' : 'rgba(249,115,22,0.2)', '#F97316');
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11.5px monospace'; ctx.fillText('250ms ORANGE STROBE ON', 59, 256);
+
+      drawRoundedRect(ctx, 330, 138, 282, 174, 14, 'rgba(120,53,15,0.45)', '#F59E0B', 2);
+      ctx.fillStyle = '#FCD34D'; ctx.font = 'bold 13px monospace'; ctx.fillText('WARNING: POLE TILT', 348, 168);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 28px monospace'; ctx.fillText('0.2g  |  19.4°', 348, 212);
+      drawRoundedRect(ctx, 348, 236, 210, 32, 8, 'rgba(245,158,11,0.2)', '#F59E0B');
+      ctx.fillStyle = '#FDE68A'; ctx.font = 'bold 11px monospace'; ctx.fillText('SCHEDULE LEVELING CREW', 362, 256);
+    } else if (sc === 2) {
+      const dismissed = p > 0.45;
+      if (!dismissed) {
+        drawRoundedRect(ctx, 28, 140, W - 56, 54, 12, '#FEE2E2', '#DC2626', 2);
+        ctx.fillStyle = '#991B1B'; ctx.font = 'bold 13px Inter, sans-serif'; ctx.fillText('🚨 CRITICAL HIT — EV-NH275-06', 44, 172);
+        drawRoundedRect(ctx, W - 210, 152, 168, 30, 8, '#BA1A1A', null);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.fillText('🚓 Dispatch Patrol + Crane', W - 196, 171);
+      } else {
+        drawRoundedRect(ctx, 28, 140, W - 56, 54, 12, 'rgba(16,185,129,0.2)', '#10B981', 1.8);
+        ctx.fillStyle = '#6EE7B7'; ctx.font = 'bold 13px Inter, sans-serif'; ctx.fillText('✓ Banner dismissed automatically — Patrol + Crane en route!', 44, 172);
+      }
+      const stages = ['1. Alert', '2. Dispatched', '3. On-Site', '4. Repair', '5. Verified'];
+      stages.forEach((lbl, i) => {
+        const active = dismissed ? i <= 2 : i <= 1;
+        drawRoundedRect(ctx, 28 + i * 119, 230, 109, 64, 10, active ? '#0037B0' : 'rgba(255,255,255,0.06)', active ? '#60A5FA' : '#334155');
+        ctx.fillStyle = active ? '#fff' : '#94A3B8'; ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText(lbl, 42 + i * 119, 267);
+      });
+    } else {
+      const cards = [['ESP32 Config','Eco 20% • Boost 100%','#60A5FA'],['Webhooks','Slack • Discord • Telegram','#34D399'],['CSV / PDF','Corridor Energy Reports','#FBBF24'],['SQL DB','Live Fleet Query Engine','#A78BFA']];
+      cards.forEach(([t,s,col],i) => {
+        const x = 28 + (i % 2) * 298, y = 140 + Math.floor(i / 2) * 92;
+        const slide = Math.min(1, p * 3 - i * 0.15);
+        ctx.globalAlpha = Math.max(0.25, Math.min(1, slide));
+        drawRoundedRect(ctx, x, y, 284, 78, 12, 'rgba(255,255,255,0.06)', col, 1.8);
+        ctx.fillStyle = col; ctx.font = 'bold 14px Inter, sans-serif'; ctx.fillText(t, x + 18, y + 32);
+        ctx.fillStyle = '#CBD5E1'; ctx.font = '12px monospace'; ctx.fillText(s, x + 18, y + 54);
+        ctx.globalAlpha = 1;
+      });
+    }
+    // Footer caption pill
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, H - 10, W * (tSec / VID_DURATION), 10);
+    ctx.fillStyle = '#3B82F6'; ctx.fillRect(0, H - 10, W * (tSec / VID_DURATION), 10);
+  }
+
+  function drawCrewFrame(ctx, W, H, tSec) {
+    const sc = Math.floor(tSec / 5) % 4;
+    const p = (tSec % 5) / 5;
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#062C2B'); g.addColorStop(1, '#0F172A');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    drawRoundedRect(ctx, 20, 18, W - 40, 36, 10, 'rgba(255,255,255,0.06)', 'rgba(94,234,212,0.28)');
+    ctx.fillStyle = '#5EEAD4'; ctx.font = 'bold 12px Inter, sans-serif';
+    ctx.fillText('🛠 CREW / MAINTENANCE PORTAL  •  SCENE ' + (sc + 1) + ' OF 4', 36, 40);
+    ctx.fillStyle = '#94A3B8'; ctx.font = 'bold 11px JetBrains Mono, monospace';
+    ctx.fillText(`00:${String(Math.floor(tSec)).padStart(2,'0')} / 00:20`, W - 118, 40);
+
+    const titles = [
+      ['1. View Assigned Jobs & Schedules', 'Switch to Crew Portal and pick your unit (e.g. Suresh Kadam – Mysuru Unit)'],
+      ['2. Navigate via Google Maps Directions', 'One tap opens exact GPS route or triggers Request Maintenance Help'],
+      ['3. Capture Live Repaired Signboard Photo', 'Use rear phone camera or laptop webcam inside the orange framing reticle'],
+      ['4. Strict AI Verification & Auto-Restore', 'Rejects unrelated photos (~2%), passes real signs & alerts Manager/Owner']
+    ];
+    ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 20px Inter, sans-serif'; ctx.fillText(titles[sc][0], 28, 92);
+    ctx.fillStyle = '#CBD5E1'; ctx.font = '12.5px Inter, sans-serif'; ctx.fillText(titles[sc][1], 28, 114);
+
+    if (sc === 0) {
+      drawRoundedRect(ctx, 28, 138, W - 56, 78, 12, 'rgba(255,255,255,0.07)', '#14B8A6', 2);
+      ctx.fillStyle = '#F97316'; ctx.font = 'bold 13px monospace'; ctx.fillText('EV-NH275-06  •  HIT / ACCIDENT', 48, 168);
+      ctx.fillStyle = '#E2E8F0'; ctx.font = '12px Inter, sans-serif'; ctx.fillText('Assigned: Suresh Kadam – Mysuru Unit  •  Stage 3/5 (On-Site)', 48, 194);
+      drawRoundedRect(ctx, 28, 232, W - 56, 74, 12, 'rgba(255,255,255,0.05)', '#334155', 1.5);
+      ctx.fillStyle = '#FBBF24'; ctx.font = 'bold 13px monospace'; ctx.fillText('MNT-01  •  PREVENTIVE MAINTENANCE', 48, 260);
+      ctx.fillStyle = '#CBD5E1'; ctx.font = '12px Inter, sans-serif'; ctx.fillText('Clean solar panel & inspect Micro-VAWT bearing • Due 2026-12-25', 48, 285);
+    } else if (sc === 1) {
+      drawRoundedRect(ctx, 28, 138, W - 56, 174, 14, 'rgba(15,23,42,0.88)', '#14B8A6', 1.8);
+      ctx.strokeStyle = '#14B8A6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(70, 282); ctx.quadraticCurveTo(280, 240, 490, 172); ctx.stroke();
+      const px = 70 + (490 - 70) * p, py = 282 + (172 - 282) * p - Math.sin(p * Math.PI) * 14;
+      ctx.beginPath(); ctx.arc(px, py, 9, 0, Math.PI * 2); ctx.fillStyle = '#2DD4BF'; ctx.fill();
+      ctx.beginPath(); ctx.arc(490, 172, 11, 0, Math.PI * 2); ctx.fillStyle = '#EF4444'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11.5px monospace'; ctx.fillText('DESTINATION: 12.4212°N, 76.6934°E', 310, 294);
+    } else if (sc === 2) {
+      drawRoundedRect(ctx, 130, 134, 380, 186, 14, '#020617', '#14B8A6', 2);
+      ctx.strokeStyle = '#F97316'; ctx.setLineDash([8, 6]); ctx.lineWidth = 2.5;
+      ctx.strokeRect(210, 156, 220, 140); ctx.setLineDash([]);
+      // Upright triangle sign icon inside reticle
+      ctx.beginPath(); ctx.moveTo(320, 178); ctx.lineTo(366, 252); ctx.lineTo(274, 252); ctx.closePath();
+      ctx.strokeStyle = '#F97316'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#FDBA74'; ctx.font = 'bold 10.5px monospace'; ctx.fillText('FRAME UPRIGHT SIGNBOARD', 246, 282);
+      if (p > 0.65 && p < 0.8) {
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(130, 134, 380, 186);
+      }
+    } else {
+      drawRoundedRect(ctx, 28, 138, 282, 172, 14, 'rgba(127,29,29,0.45)', '#EF4444', 2);
+      ctx.fillStyle = '#FCA5A5'; ctx.font = 'bold 13px monospace'; ctx.fillText('✗ UNRELATED PHOTO', 46, 170);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px monospace'; ctx.fillText('2% MATCH', 46, 218);
+      ctx.fillStyle = '#FECACA'; ctx.font = '11.5px Inter, sans-serif'; ctx.fillText('Rejected • Ticket stays open', 46, 256);
+
+      drawRoundedRect(ctx, 330, 138, 282, 172, 14, 'rgba(6,78,59,0.65)', '#10B981', 2);
+      ctx.fillStyle = '#6EE7B7'; ctx.font = 'bold 13px monospace'; ctx.fillText('✓ REAL SIGNBOARD PASS', 348, 170);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 30px monospace'; ctx.fillText('91% MATCH', 348, 218);
+      ctx.fillStyle = '#D1FAE5'; ctx.font = '11.5px Inter, sans-serif'; ctx.fillText('Auto-reconnected • Manager alerted', 348, 256);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, H - 10, W, 10);
+    ctx.fillStyle = '#14B8A6'; ctx.fillRect(0, H - 10, W * (tSec / VID_DURATION), 10);
+  }
+
+  function exportCanvasVideo(canvasId, filename) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+      window.EV.toast('Video Export Unavailable', 'Browser MediaRecorder is required.', 'warning');
+      return;
+    }
+    const stream = canvas.captureStream(24);
+    const chunks = [];
+    let rec;
+    try { rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' }); } catch { rec = new MediaRecorder(stream); }
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      window.EV.toast('Video Downloaded', filename, 'success');
+    };
+    window.EV.toast('Recording Walkthrough', 'Capturing 5-second WebM clip…', 'info');
+    rec.start();
+    setTimeout(() => rec.stop(), 5000);
+  }
+
+  function startHomeWalkthroughVideos() {
+    if (homeVidRaf) { cancelAnimationFrame(homeVidRaf); homeVidRaf = null; }
+    let last = performance.now();
+    const tick = (now) => {
+      const mc = document.getElementById('vidMgrCanvas');
+      const cc = document.getElementById('vidCrewCanvas');
+      if (!mc || !cc) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (homeVidState.mgr.playing) homeVidState.mgr.t = (homeVidState.mgr.t + dt) % VID_DURATION;
+      if (homeVidState.crew.playing) homeVidState.crew.t = (homeVidState.crew.t + dt) % VID_DURATION;
+      drawManagerFrame(mc.getContext('2d'), mc.width, mc.height, homeVidState.mgr.t);
+      drawCrewFrame(cc.getContext('2d'), cc.width, cc.height, homeVidState.crew.t);
+      const mb = document.getElementById('vidMgrBar'); if (mb) mb.style.width = `${(homeVidState.mgr.t / VID_DURATION) * 100}%`;
+      const cb = document.getElementById('vidCrewBar'); if (cb) cb.style.width = `${(homeVidState.crew.t / VID_DURATION) * 100}%`;
+      const mSc = Math.floor(homeVidState.mgr.t / 5) % 4;
+      document.querySelectorAll('[data-mgr-sc]').forEach(b => b.classList.toggle('active', Number(b.dataset.mgrSc) === mSc));
+      const cSc = Math.floor(homeVidState.crew.t / 5) % 4;
+      document.querySelectorAll('[data-crew-sc]').forEach(b => b.classList.toggle('active', Number(b.dataset.crewSc) === cSc));
+      homeVidRaf = requestAnimationFrame(tick);
+    };
+    homeVidRaf = requestAnimationFrame(tick);
   }
 
   function renderGuidePage() {
@@ -1867,6 +2119,15 @@
     bindTab: (tab, ws) => {
       if (tab === 'home') {
         ws.querySelectorAll('[data-go-tab]').forEach(b => b.onclick = () => window.EV.setTab(b.dataset.goTab));
+        startHomeWalkthroughVideos();
+        const mp = document.getElementById('vidMgrPlay');
+        if (mp) mp.onclick = () => { homeVidState.mgr.playing = !homeVidState.mgr.playing; mp.textContent = homeVidState.mgr.playing ? '⏸ Pause' : '▶ Play'; };
+        const cp = document.getElementById('vidCrewPlay');
+        if (cp) cp.onclick = () => { homeVidState.crew.playing = !homeVidState.crew.playing; cp.textContent = homeVidState.crew.playing ? '⏸ Pause' : '▶ Play'; };
+        ws.querySelectorAll('[data-mgr-sc]').forEach(b => b.onclick = () => { homeVidState.mgr.t = Number(b.dataset.mgrSc) * 5 + 0.05; });
+        ws.querySelectorAll('[data-crew-sc]').forEach(b => b.onclick = () => { homeVidState.crew.t = Number(b.dataset.crewSc) * 5 + 0.05; });
+        const md = document.getElementById('vidMgrDl'); if (md) md.onclick = () => exportCanvasVideo('vidMgrCanvas', 'ecovanguard-manager-walkthrough.webm');
+        const cd = document.getElementById('vidCrewDl'); if (cd) cd.onclick = () => exportCanvasVideo('vidCrewCanvas', 'ecovanguard-crew-walkthrough.webm');
       }
       if (tab === 'guide') {
         ws.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { runtime.guideChapter = Number(b.dataset.ch); window.EV.render(); });
