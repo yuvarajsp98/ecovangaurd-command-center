@@ -5,10 +5,25 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        display: ['Outfit', 'Hanken Grotesk', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Hanken Grotesk', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['Reddit Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       colors: {
+        cobalt: {
+          DEFAULT: '#0037B0',
+          container: '#1D4ED8',
+          canvas: '#FAF8FF',
+          surface: '#F3F2FE',
+          tint: '#EDEDF9',
+          outline: '#C4C5D7',
+          ink: '#1A1B23',
+          muted: '#434655',
+        },
+        solar: {
+          DEFAULT: '#805600',
+          container: '#FEB63C',
+        },
         obsidian: {
           950: '#090D16',
           900: '#0E1422',
@@ -18,11 +33,15 @@ export default {
         },
         safety: {
           orange: '#F97316',
-          amber: '#F59E0B',
-          emerald: '#10B981',
-          cyan: '#06B6D4',
-          crimson: '#EF4444',
+          amber: '#B45309',
+          emerald: '#0F766E',
+          cyan: '#0037B0',
+          crimson: '#BA1A1A',
         },
+      },
+      borderRadius: {
+        card: '10px',
+        control: '6px',
       },
       boxShadow: {
         'glow-orange': '0 0 24px rgba(249, 115, 22, 0.35)',
