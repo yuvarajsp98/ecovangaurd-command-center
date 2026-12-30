@@ -1780,6 +1780,45 @@
         </div>
       </div>
 
+      <!-- About EcoVanguard Details Section -->
+      <section class="card pad" style="margin-top:24px;padding:24px;" id="aboutEco">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px;">
+          <div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">ABOUT ECOVANGUARD</div>
+            <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;">Zero-grid highway safety engineered for Indian monsoons</h2>
+            <p style="font-size:13px;color:var(--text-muted);margin-top:4px;max-width:720px;line-height:1.55;">
+              EcoVanguard replaces diesel-backed and unlit highway curve signage with autonomous, hybrid-powered smart poles. Built specifically for high-speed expressways like <strong>NH-275 (Bengaluru–Mysuru)</strong>, fog-heavy <strong>SH-17 Ghat</strong> hairpins, and wildlife corridors on <strong>NH-766</strong>, each pole senses approaching vehicles, intensifies illumination in monsoon fog, detects vehicle knockdowns in real time, and guides field crews through AI-verified repairs.
+            </p>
+          </div>
+          <span style="padding:5px 12px;border-radius:99px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · Zero Trenching</span>
+        </div>
+
+        <div class="grid-4" style="margin-top:12px;">
+          <div class="stat-mini" style="padding:14px;">
+            <strong style="font-size:12.5px;color:var(--primary);">⚡ Hybrid Powertrain</strong>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">20W Mono-PERC Solar PV + vertical-axis Micro-VAWT turbine harvesting highway slipstream wind &amp; overnight ghat gusts into a 2S LiFePO4 (76.8 Wh) pack.</div>
+          </div>
+          <div class="stat-mini" style="padding:14px;">
+            <strong style="font-size:12.5px;color:#0F766E;">🧠 ESP32 &amp; Sensor Stack</strong>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Native ESP-IDF firmware reading MPU6050 3-axis IMU (I2C GPIO 21/22, ±16g, 50 Hz), RCWL-0516 Doppler radar, YL-83 rain/fog probe, and lux sensor.</div>
+          </div>
+          <div class="stat-mini" style="padding:14px;">
+            <strong style="font-size:12.5px;color:#BA1A1A;">🚨 Dual Impact Safety</strong>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Separates violent vehicle knockdowns (&gt;2.5g / &gt;35° → 250ms orange strobe &amp; Patrol + Crane) from gradual pole tilt (12°–35° → leveling crew).</div>
+          </div>
+          <div class="stat-mini" style="padding:14px;">
+            <strong style="font-size:12.5px;color:#B45309;">🤖 Dual-Role AI Operations</strong>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Dedicated Manager Console and Field Crew Portal with live camera capture, strict AI photo verification, webhooks, CSV/PDF reports &amp; SQL analytics.</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;">
+          <div><strong style="color:var(--text);">Primary Corridors:</strong> <span style="color:var(--text-muted);">NH-275 Mysuru · SH-17 Ghat · NH-766 Bandipur</span></div>
+          <div><strong style="color:var(--text);">Regional Units:</strong> <span style="color:var(--text-muted);">Mysuru, Ramanagara, Madikeri, Nanjangud</span></div>
+          <div><strong style="color:var(--text);">Connectivity:</strong> <span style="color:var(--text-muted);">LoRa/LTE Mesh · 2-second heartbeat</span></div>
+        </div>
+      </section>
+
       <!-- Two Distinct Animated Walkthrough Videos: Manager View vs. Crew Portal -->
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:26px;">
         <div>
@@ -1834,7 +1873,24 @@
             </div>
           </div>
         </div>
-      </div>`;
+      </div>
+
+      <!-- Bottom CTA & Clean Footer -->
+      <section class="card pad" style="margin-top:22px;padding:22px 26px;background:var(--bg-inset);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+        <div>
+          <strong style="font-size:18px;letter-spacing:-.02em;">New to the EcoVanguard console?</strong>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Start with the interactive 5-chapter App Guide to learn pole states, IMU thresholds, and patrol dispatch before taking live shifts.</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <button class="btn-outline" style="padding:10px 16px;font-size:12.5px;" data-go-tab="guide">Explore App Guide</button>
+          <button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>
+        </div>
+      </section>
+
+      <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;padding:12px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-dim);">
+        <span>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
+        <span class="mono">ESP32-WROOM · MPU6050 · LoRa/LTE Mesh · 2S LiFePO4</span>
+      </footer>`;
   }
 
   // ===== ANIMATED ROLE WALKTHROUGH VIDEO PLAYERS (MANAGER & CREW) =====
@@ -1855,8 +1911,8 @@
   }
 
   function drawManagerFrame(ctx, W, H, tSec) {
-    const sc = Math.floor(tSec / 5) % 4;
-    const p = (tSec % 5) / 5;
+    const sc = ((Math.floor(tSec / 5) % 4) + 4) % 4;
+    const p = ((tSec % 5) + 5) % 5 / 5;
     // Crisp dark-royal studio backdrop
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#0B1736'); g.addColorStop(1, '#0F172A');
@@ -1943,8 +1999,8 @@
   }
 
   function drawCrewFrame(ctx, W, H, tSec) {
-    const sc = Math.floor(tSec / 5) % 4;
-    const p = (tSec % 5) / 5;
+    const sc = ((Math.floor(tSec / 5) % 4) + 4) % 4;
+    const p = ((tSec % 5) + 5) % 5 / 5;
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, '#062C2B'); g.addColorStop(1, '#0F172A');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -2034,7 +2090,7 @@
       const mc = document.getElementById('vidMgrCanvas');
       const cc = document.getElementById('vidCrewCanvas');
       if (!mc || !cc) return;
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       if (homeVidState.mgr.playing) homeVidState.mgr.t = (homeVidState.mgr.t + dt) % VID_DURATION;
       if (homeVidState.crew.playing) homeVidState.crew.t = (homeVidState.crew.t + dt) % VID_DURATION;
