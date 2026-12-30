@@ -1548,33 +1548,7 @@
             </div>
           </div>`;
         document.getElementById('entBannerInspect').onclick = () => window.EV.inspectSign(s.id);
-        document.getElementById('entBannerPatrol').onclick = () => {
-          // 1) Dismiss the notification banner for this dispatched HIT pole
-          if (!ent.dispatchedHits) ent.dispatchedHits = {};
-          ent.dispatchedHits[s.id] = {
-            ts: new Date().toLocaleTimeString('en-IN', { hour12: false }),
-            unit: 'Highway Patrol + Crane Unit'
-          };
-          // 2) Automatically advance the open incident ticket stage
-          const stNow = window.EV.getState();
-          const inc = stNow.incidents.find(i => i.signId === s.id && i.stage < 5);
-          let stageMsg = 'Crew dispatched';
-          if (inc) {
-            const nextStage = Math.min(4, inc.stage + 1);
-            inc.stage = nextStage;
-            inc.tech = 'Highway Patrol + Crane Unit';
-            const stName = (window.EV.STAGES && window.EV.STAGES[nextStage - 1]) ? window.EV.STAGES[nextStage - 1].short : `Stage ${nextStage}`;
-            const timeStr = new Date().toLocaleTimeString('en-IN', { hour12: false });
-            inc.history.push(`${timeStr} — Emergency Highway Patrol + Crane dispatched → Stage ${nextStage}: ${stName}`);
-            stageMsg = `Ticket ${inc.id} advanced to Stage ${nextStage}/5 (${stName})`;
-            window.EV.addLog(s.id, `Patrol + Crane dispatched → Stage ${nextStage}/5 (${stName})`, 'ACK');
-          }
-          pushCauseAlert(s.id, `Patrol + Crane Dispatched — ${stageMsg}`, 'warning', 'tilt');
-          window.EV.saveState();
-          saveEnt();
-          window.EV.toast(`Patrol + Crane Dispatched (${s.id})`, stageMsg, 'success');
-          window.EV.render();
-        };
+        document.getElementById('entBannerPatrol').onclick = () => dispatchPatrolForSign(s.id, 'Highway Patrol + Crane Unit');
       }
     }
 
@@ -1708,41 +1682,125 @@
     const healthy = st.signs.filter(s => s.status === 'healthy').length;
     const damaged = st.signs.filter(s => s.status === 'damaged').length;
     const low = st.signs.filter(s => s.status === 'low-battery').length;
+    const activeFaults = st.incidents.filter(i => i.stage < 5).length;
     const sol = st.signs.reduce((a, s) => a + s.t.solar, 0);
     const wind = st.signs.reduce((a, s) => a + s.t.wind, 0);
     const avgAuto = (st.signs.reduce((a, s) => a + s.t.autoD, 0) / st.signs.length).toFixed(1);
     return `
+      <nav class="st-home-topnav" aria-label="EcoVanguard sections">
+        <div class="st-home-navlinks">
+          <button class="st-home-navlink active" data-go-tab="home">Home</button>
+          <button class="st-home-navlink" data-go-tab="guide">App Guide</button>
+          <button class="st-home-navlink" data-go-tab="signboards">Live Fleet</button>
+          <button class="st-home-navlink" data-go-tab="triage">Fault Triage <span class="st-nav-dot-err mono">${activeFaults}</span></button>
+          <button class="st-home-navlink" data-go-tab="analytics">Energy &amp; Weather</button>
+          <button class="st-home-navlink" id="homeJumpVidTop">▶ Guide Videos</button>
+        </div>
+        <button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>
+      </nav>
+
       <section class="st-home-hero">
         <div>
           <span class="st-eyebrow"><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span>12 Smart Poles · 3 Corridors · 100% Off-Grid</span>
           <h1 class="st-hero-title">Autonomous highway signage &amp; instant accident triage</h1>
           <p class="st-hero-sub">EcoVanguard monitors off-grid solar and micro-wind LED signboards across NH-275, SH-17 Ghat, and NH-766. Operators detect vehicle knockdowns in milliseconds, trigger hazard strobes, and dispatch patrol crews from one unified console.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;">
+          <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:20px;">
             <button class="st-btn-royal" data-go-tab="overview">▦ Launch Command Center</button>
-            <button class="btn-outline" style="padding:11px 16px;font-size:13px;" data-go-tab="guide">📖 Read Operator Guide</button>
+            <button class="btn-outline" style="padding:9px 15px;font-size:13px;" data-go-tab="guide">📖 Read Operator Guide</button>
+            <button class="btn-outline" style="padding:9px 15px;font-size:13px;border-color:#0F766E;color:#0F766E;" id="homeJumpVidHero">▶ Watch Guide Videos</button>
+          </div>
+          <div class="st-quick-access">
+            <span class="st-qa-label">QUICK ACCESS:</span>
+            <button class="st-qa-pill" data-go-tab="overview">🗺 Corridor Map</button>
+            <button class="st-qa-pill err" data-go-tab="triage">▲ Fault Triage (${activeFaults})</button>
+            <button class="st-qa-pill warn" data-go-tab="analytics">☀ Energy &amp; Weather</button>
+            <button class="st-qa-pill ok" data-go-tab="guide">📖 App Guide</button>
           </div>
         </div>
         <div class="st-hero-media">
-          <img src="./assets/hero-signboard.jpg" alt="EcoVanguard Smart Highway Signboard" />
+          <div class="st-hero-img-wrap">
+            <img src="./assets/hero-signboard.jpg" alt="EcoVanguard Smart Highway Signboard" />
+            <span class="st-hero-badge"><span style="width:7px;height:7px;border-radius:99px;background:#0037B0;"></span>EV-SH17-08 · 18 Lux Fog Boost</span>
+          </div>
           <div class="st-hero-stats">
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">GRID SAVED</div><div class="mono" style="font-size:15px;font-weight:800;color:var(--primary);">${st.kwh.toFixed(1)} kWh</div></div>
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MONSOON AUTONOMY</div><div class="mono" style="font-size:15px;font-weight:800;">${avgAuto} Days</div></div>
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MESH LATENCY</div><div class="mono" style="font-size:15px;font-weight:800;color:#0F766E;">2.0s Live</div></div>
+            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">GRID SAVED</div><div class="mono" style="font-size:15px;font-weight:700;color:var(--primary);">${st.kwh.toFixed(1)} kWh</div></div>
+            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MONSOON AUTONOMY</div><div class="mono" style="font-size:15px;font-weight:700;">${avgAuto} Days</div></div>
+            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MESH LATENCY</div><div class="mono" style="font-size:15px;font-weight:700;color:#0F766E;">2.0s Live</div></div>
           </div>
         </div>
       </section>
 
       <div class="grid-4" style="margin-bottom:18px;">
-        <div class="card pad"><div style="font-size:11px;color:var(--text-muted);">Deployed Fleet</div><div style="font-size:24px;font-weight:800;margin-top:4px;">12 Poles</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">ESP32-WROOM · 2S LiFePO4</div></div>
-        <div class="card pad"><div style="font-size:11px;color:var(--text-muted);">Healthy &amp; Online</div><div style="font-size:24px;font-weight:800;color:#0F766E;margin-top:4px;">${healthy} / 12</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${damaged} damaged · ${low} warning</div></div>
-        <div class="card pad"><div style="font-size:11px;color:var(--text-muted);">Hybrid Generation</div><div class="mono" style="font-size:24px;font-weight:800;color:#B45309;margin-top:4px;">${(sol+wind).toFixed(1)} W</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${sol.toFixed(1)}W Solar · ${wind.toFixed(1)}W Wind</div></div>
-        <div class="card pad"><div style="font-size:11px;color:var(--text-muted);">Diesel Cost Avoided</div><div style="font-size:24px;font-weight:800;color:var(--primary);margin-top:4px;">₹${Math.round(st.inr).toLocaleString('en-IN')}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Across 3 highway corridors</div></div>
+        <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Deployed Fleet</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;margin-top:4px;">12 Poles</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">ESP32-WROOM · 2S LiFePO4</div></div>
+        <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Healthy &amp; Online</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;color:#0F766E;margin-top:4px;">${healthy} / 12</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${damaged} damaged · ${low} low battery</div></div>
+        <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Hybrid Generation</div><div class="mono" style="font-size:24px;font-weight:700;color:#805600;margin-top:4px;">${(sol+wind).toFixed(1)} W</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${sol.toFixed(1)}W Solar · ${wind.toFixed(1)}W Wind</div></div>
+        <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Diesel Cost Avoided</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;color:var(--primary);margin-top:4px;">₹${Math.round(st.inr).toLocaleString('en-IN')}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Across 3 highway corridors</div></div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:22px;">
+      <!-- Two Distinct Animated Walkthrough Videos (Placed High for Immediate Visibility) -->
+      <section id="walkthroughVideos" class="card pad" style="margin-bottom:18px;padding:20px;border-color:var(--primary);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <div>
+            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">ANIMATED INTERACTIVE APP GUIDES · 2 ROLE VIDEOS</div>
+            <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;">Interactive Animated App Walkthroughs</h2>
+            <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Separate 20-second animated guides tailored to the <strong>Manager Command Center</strong> and the <strong>Field Crew / Maintenance Portal</strong>.</p>
+          </div>
+          <span style="padding:4px 10px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">Auto-Playing · Exportable .webm</span>
+        </div>
+
+        <div class="st-vid-grid" style="margin-top:0;">
+          <div class="st-vid-card">
+            <canvas id="vidMgrCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+            <div class="st-vid-controls">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:14px;color:var(--primary);">👑 Manager View Walkthrough</strong>
+                  <div style="font-size:11px;color:var(--text-muted);">Monitor corridors · Hit vs. Tilt triage · Dispatch Patrol + Crane · Exports</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="st-btn-royal" style="padding:6px 12px;font-size:11.5px;" id="vidMgrPlay">⏸ Pause</button>
+                  <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidMgrDl">⬇ .webm</button>
+                </div>
+              </div>
+              <div class="st-vid-bar"><div id="vidMgrBar" class="st-vid-fill" style="background:#0037B0;"></div></div>
+              <div class="st-vid-scenes" id="vidMgrScenes">
+                <button class="st-vid-chip active" data-mgr-sc="0">1. Corridor Map</button>
+                <button class="st-vid-chip" data-mgr-sc="1">2. Hit vs. Tilt</button>
+                <button class="st-vid-chip" data-mgr-sc="2">3. Patrol Dispatch</button>
+                <button class="st-vid-chip" data-mgr-sc="3">4. ESP32 &amp; Reports</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="st-vid-card">
+            <canvas id="vidCrewCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+            <div class="st-vid-controls">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:14px;color:#0F766E;">🛠 Crew Portal Walkthrough</strong>
+                  <div style="font-size:11px;color:var(--text-muted);">Assigned jobs · Google Maps · Live camera · AI photo auto-reconnect</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn-emerald" style="padding:6px 12px;font-size:11.5px;background:#0F766E;" id="vidCrewPlay">⏸ Pause</button>
+                  <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidCrewDl">⬇ .webm</button>
+                </div>
+              </div>
+              <div class="st-vid-bar"><div id="vidCrewBar" class="st-vid-fill" style="background:#0F766E;"></div></div>
+              <div class="st-vid-scenes" id="vidCrewScenes">
+                <button class="st-vid-chip crew active" data-crew-sc="0">1. Assigned Jobs</button>
+                <button class="st-vid-chip crew" data-crew-sc="1">2. GPS Directions</button>
+                <button class="st-vid-chip crew" data-crew-sc="2">3. Live Camera</button>
+                <button class="st-vid-chip crew" data-crew-sc="3">4. AI Verify &amp; Restore</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="st-ops-band">
         <div>
-          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;">Built for real-world highway operations</h2>
-          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Every module maps directly to live telemetry, fault triage, and crew dispatch.</p>
+          <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;">Built for real-world highway operations</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Every module in the command center maps directly to field telemetry, fault triage, and crew dispatch.</p>
         </div>
         <button class="btn-outline" style="color:var(--primary);border:none;background:transparent;font-weight:700;" data-go-tab="guide">View full operator walkthrough →</button>
       </div>
@@ -1750,26 +1808,26 @@
       <div class="st-bento-grid">
         <div class="card pad">
           <strong style="font-size:15px;">Three Monitored Highway Corridors</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Interactive digital map coverage from Bengaluru to Mysuru, Madikeri Ghat fog zones, and the Bandipur wildlife corridor.</p>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Interactive digital map coverage from Bengaluru to Mysuru, Madikeri Ghat fog zones, and the Bandipur wildlife corridor. Click any pole pin to inspect live voltage, tilt angle, and LED current.</p>
           <div class="energy-grid-3" style="margin-top:0;">
-            <div class="stat-mini"><strong style="font-size:12px;">NH-275</strong><div style="font-size:10px;color:var(--text-dim);">6 poles · Mysuru</div></div>
-            <div class="stat-mini"><strong style="font-size:12px;">SH-17 Ghat</strong><div style="font-size:10px;color:var(--text-dim);">3 poles · Fog Zone</div></div>
-            <div class="stat-mini"><strong style="font-size:12px;">NH-766</strong><div style="font-size:10px;color:var(--text-dim);">3 poles · Bandipur</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-275</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">6 poles · Bengaluru–Mysuru</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">SH-17 Ghat</strong><span style="width:7px;height:7px;border-radius:99px;background:#B45309;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Madikeri Fog Zone</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-766</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Bandipur Corridor</div></div>
           </div>
         </div>
         <div class="card pad">
           <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:15px;">Hit vs. Tilt IMU Triage</strong><span class="ent-badge-hit" style="animation:none;background:#FFDAD6;color:#93000A;border-color:#FCA5A5;">4.6g Peak</span></div>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">On-pole MPU6050 sensors separate harmless wind sway from real vehicle impacts, automatically flashing 250ms hazard strobes.</p>
-          <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:10px;"><span>Knockdown: 64.0°</span><span>Jerk: 168°/s</span><span>Strobe: 250ms ON</span></div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">On-pole 3-axis accelerometers separate harmless monsoon wind sway from real vehicle impacts, automatically flashing 250ms hazard strobes to warn oncoming traffic.</p>
+          <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:10px;"><span>Knockdown: 64.0°</span><span>Jerk: 168°/s</span><span style="color:#BA1A1A;font-weight:700;">Strobe: 250ms ON</span></div>
         </div>
         <div class="card pad">
           <strong style="font-size:15px;">Dual Solar &amp; Micro-Wind</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Each pole pairs 20W solar PV with a vertical-axis micro-wind turbine and 2S LiFePO4 storage for multi-day monsoon autonomy.</p>
-          <span style="display:inline-flex;padding:3px 10px;border-radius:99px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · ${avgAuto}d Monsoon Avg</span>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Each pole pairs 20W solar PV with a vertical-axis micro-wind turbine and 2S LiFePO4 storage—staying operational through multi-day Western Ghats monsoon fog.</p>
+          <span style="display:inline-flex;padding:3px 10px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · ${avgAuto}d Monsoon Avg</span>
         </div>
         <div class="card pad">
           <strong style="font-size:15px;">5-Stage Patrol &amp; Crane Dispatch</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Faults move cleanly from LoRa/LTE alert ingestion through patrol dispatch, camera photo proof, and strict AI verification.</p>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Faults move through a structured 5-stage triage pipeline—from automated LoRa/LTE alert ingestion to crew assignment, field photo proof, and remote config push.</p>
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:10px;font-weight:700;">
             <div class="stat-mini" style="text-align:center;padding:6px;">1. Alert</div>
             <div class="stat-mini" style="text-align:center;padding:6px;background:#0037B0;color:#fff;border-color:#0037B0;">2. Triage</div>
@@ -1781,16 +1839,16 @@
       </div>
 
       <!-- About EcoVanguard Details Section -->
-      <section class="card pad" style="margin-top:24px;padding:24px;" id="aboutEco">
+      <section class="card pad" style="margin-top:20px;padding:24px;" id="aboutEco">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px;">
           <div>
             <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">ABOUT ECOVANGUARD</div>
-            <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:2px;">Zero-grid highway safety engineered for Indian monsoons</h2>
+            <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;">Zero-grid highway safety engineered for Indian monsoons</h2>
             <p style="font-size:13px;color:var(--text-muted);margin-top:4px;max-width:720px;line-height:1.55;">
               EcoVanguard replaces diesel-backed and unlit highway curve signage with autonomous, hybrid-powered smart poles. Built specifically for high-speed expressways like <strong>NH-275 (Bengaluru–Mysuru)</strong>, fog-heavy <strong>SH-17 Ghat</strong> hairpins, and wildlife corridors on <strong>NH-766</strong>, each pole senses approaching vehicles, intensifies illumination in monsoon fog, detects vehicle knockdowns in real time, and guides field crews through AI-verified repairs.
             </p>
           </div>
-          <span style="padding:5px 12px;border-radius:99px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · Zero Trenching</span>
+          <span style="padding:5px 12px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · Zero Trenching</span>
         </div>
 
         <div class="grid-4" style="margin-top:12px;">
@@ -1807,7 +1865,7 @@
             <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Separates violent vehicle knockdowns (&gt;2.5g / &gt;35° → 250ms orange strobe &amp; Patrol + Crane) from gradual pole tilt (12°–35° → leveling crew).</div>
           </div>
           <div class="stat-mini" style="padding:14px;">
-            <strong style="font-size:12.5px;color:#B45309;">🤖 Dual-Role AI Operations</strong>
+            <strong style="font-size:12.5px;color:#805600;">🤖 Dual-Role AI Operations</strong>
             <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Dedicated Manager Console and Field Crew Portal with live camera capture, strict AI photo verification, webhooks, CSV/PDF reports &amp; SQL analytics.</div>
           </div>
         </div>
@@ -1819,77 +1877,21 @@
         </div>
       </section>
 
-      <!-- Two Distinct Animated Walkthrough Videos: Manager View vs. Crew Portal -->
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:26px;">
+      <!-- Bottom Photo-Tinted CTA & Clean Footer -->
+      <section class="st-cta-band">
         <div>
-          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;">Interactive Animated App Walkthroughs</h2>
-          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Separate step-by-step videos tailored to the <strong>Manager Command Center</strong> and the <strong>Field Crew / Maintenance Portal</strong>.</p>
-        </div>
-      </div>
-
-      <div class="st-vid-grid">
-        <div class="st-vid-card">
-          <canvas id="vidMgrCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
-          <div class="st-vid-controls">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div>
-                <strong style="font-size:14px;color:var(--primary);">👑 Manager View Walkthrough</strong>
-                <div style="font-size:11px;color:var(--text-muted);">Monitor corridors · Hit vs. Tilt triage · Dispatch Patrol + Crane · Exports</div>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <button class="st-btn-royal" style="padding:6px 12px;font-size:11.5px;" id="vidMgrPlay">⏸ Pause</button>
-                <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidMgrDl">⬇ .webm</button>
-              </div>
-            </div>
-            <div class="st-vid-bar"><div id="vidMgrBar" class="st-vid-fill" style="background:#0037B0;"></div></div>
-            <div class="st-vid-scenes" id="vidMgrScenes">
-              <button class="st-vid-chip active" data-mgr-sc="0">1. Corridor Map</button>
-              <button class="st-vid-chip" data-mgr-sc="1">2. Hit vs. Tilt</button>
-              <button class="st-vid-chip" data-mgr-sc="2">3. Patrol Dispatch</button>
-              <button class="st-vid-chip" data-mgr-sc="3">4. ESP32 &amp; Reports</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="st-vid-card">
-          <canvas id="vidCrewCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
-          <div class="st-vid-controls">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <div>
-                <strong style="font-size:14px;color:#0F766E;">🛠 Crew Portal Walkthrough</strong>
-                <div style="font-size:11px;color:var(--text-muted);">Assigned jobs · Google Maps · Live camera · AI photo auto-reconnect</div>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <button class="btn-emerald" style="padding:6px 12px;font-size:11.5px;background:#0F766E;" id="vidCrewPlay">⏸ Pause</button>
-                <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidCrewDl">⬇ .webm</button>
-              </div>
-            </div>
-            <div class="st-vid-bar"><div id="vidCrewBar" class="st-vid-fill" style="background:#0F766E;"></div></div>
-            <div class="st-vid-scenes" id="vidCrewScenes">
-              <button class="st-vid-chip crew active" data-crew-sc="0">1. Assigned Jobs</button>
-              <button class="st-vid-chip crew" data-crew-sc="1">2. GPS Directions</button>
-              <button class="st-vid-chip crew" data-crew-sc="2">3. Live Camera</button>
-              <button class="st-vid-chip crew" data-crew-sc="3">4. AI Verify &amp; Restore</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bottom CTA & Clean Footer -->
-      <section class="card pad" style="margin-top:22px;padding:22px 26px;background:var(--bg-inset);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
-        <div>
-          <strong style="font-size:18px;letter-spacing:-.02em;">New to the EcoVanguard console?</strong>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Start with the interactive 5-chapter App Guide to learn pole states, IMU thresholds, and patrol dispatch before taking live shifts.</div>
+          <strong style="font-size:19px;font-family:'Outfit',sans-serif;letter-spacing:-.02em;">New to the EcoVanguard console?</strong>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Start with the interactive App Guide to learn pole states, IMU thresholds, and strobe overrides before taking live shifts.</div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <button class="btn-outline" style="padding:10px 16px;font-size:12.5px;" data-go-tab="guide">Explore App Guide</button>
-          <button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>
+          <button class="btn-outline" style="padding:9px 15px;font-size:12.5px;background:var(--bg-surface);" data-go-tab="guide">Explore App Guide</button>
+          <button class="st-btn-royal" data-go-tab="overview">Open Command Center</button>
         </div>
       </section>
 
       <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;padding:12px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-dim);">
         <span>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
-        <span class="mono">ESP32-WROOM · MPU6050 · LoRa/LTE Mesh · 2S LiFePO4</span>
+        <span class="mono">ESP32-WROOM · LoRa/LTE Mesh · 2S LiFePO4</span>
       </footer>`;
   }
 
@@ -2111,15 +2113,32 @@
     const chId = runtime.guideChapter || 1;
     const ch = GUIDE_CHAPTERS.find(c => c.id === chId) || GUIDE_CHAPTERS[0];
     const next = GUIDE_CHAPTERS.find(c => c.id === ch.id + 1);
+    const activeFaults = window.EV.getState().incidents.filter(i => i.stage < 5).length;
     return `
-      <div style="margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;">
-        <div>
-          <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">OPERATOR HANDBOOK · V2.4</div>
-          <h1 style="font-size:28px;font-weight:800;letter-spacing:-.025em;margin-top:2px;">EcoVanguard App Guide</h1>
-          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Step-by-step reference for smart pole hardware, corridor map controls, IMU hit/tilt thresholds, and patrol dispatch.</p>
+      <nav class="st-home-topnav" aria-label="EcoVanguard sections">
+        <div class="st-home-navlinks">
+          <button class="st-home-navlink" data-go-tab="home">Home</button>
+          <button class="st-home-navlink active" data-go-tab="guide">App Guide</button>
+          <button class="st-home-navlink" data-go-tab="signboards">Live Fleet</button>
+          <button class="st-home-navlink" data-go-tab="triage">Fault Triage <span class="st-nav-dot-err mono">${activeFaults}</span></button>
+          <button class="st-home-navlink" data-go-tab="analytics">Energy &amp; Weather</button>
         </div>
-        <span style="padding:4px 12px;border-radius:99px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">5 Modules · 6 Min Read</span>
-      </div>
+        <button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>
+      </nav>
+
+      <section class="st-guide-hero">
+        <div>
+          <span class="st-eyebrow" style="color:var(--primary);"><span style="width:7px;height:7px;border-radius:99px;background:#0037B0;"></span>OPERATOR HANDBOOK · V2.4</span>
+          <h1 style="font-size:32px;font-weight:700;letter-spacing:-.025em;margin-top:10px;">EcoVanguard App Guide</h1>
+          <p style="font-size:13.5px;color:var(--text-muted);margin-top:4px;max-width:560px;">Step-by-step reference for highway operations teams: smart pole hardware, corridor map controls, IMU hit/tilt thresholds, and patrol dispatch.</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <span style="padding:5px 12px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">5 Modules · 6 Min Read</span>
+          <span class="mono" style="padding:5px 12px;border-radius:9999px;background:var(--bg-surface);border:1px solid var(--border);color:var(--text);font-size:11px;font-weight:600;">2.0s Mesh · 3.5g IMU</span>
+          <button class="st-btn-royal" style="padding:6px 12px;font-size:11.5px;" id="guideWatchVidBtn">▶ Watch Animated Videos</button>
+        </div>
+      </section>
+
       <div class="st-guide-shell">
         <div class="card pad" style="display:flex;flex-direction:column;gap:4px;">
           <div class="section-label" style="margin-bottom:6px;padding-left:6px;">Guide Chapters</div>
@@ -2130,14 +2149,28 @@
           </div>
         </div>
         <div class="card pad" style="padding:24px;">
-          <h2 style="font-size:22px;font-weight:800;letter-spacing:-.02em;">${ch.title}</h2>
-          <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">${ch.subtitle}</p>
+          <h2 style="font-size:24px;font-weight:700;letter-spacing:-.02em;">${ch.title}</h2>
+          <p style="font-size:13.5px;color:var(--text-muted);margin-top:4px;">${ch.subtitle}</p>
           <div style="display:grid;grid-template-columns:${ch.hasImg?'minmax(0,1fr) minmax(0,1fr)':'1fr'};gap:16px;margin-top:18px;align-items:center;">
-            ${ch.hasImg ? `<img src="./assets/guide-pole.jpg" alt="Smart Pole Hardware" style="width:100%;border-radius:12px;border:1px solid var(--border);display:block;"/>` : ''}
+            ${ch.hasImg ? `<img src="./assets/guide-pole.jpg" alt="Smart Pole Hardware" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;"/>` : ''}
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${ch.cards.map(([t,d])=>`<div class="stat-mini" style="padding:13px;"><strong style="font-size:13px;">${t}</strong><div style="font-size:12px;color:var(--text-muted);margin-top:4px;line-height:1.45;">${d}</div></div>`).join('')}
             </div>
           </div>
+          ${ch.id === 1 ? `
+          <div class="st-packet-flow">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="mono" style="font-size:10.5px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;">LIVE PACKET FLOW</span>
+              <span class="mono" style="font-size:11px;font-weight:700;color:#0F766E;">2.0s Heartbeat</span>
+            </div>
+            <div class="st-packet-row">
+              <div class="st-packet-node">ESP32 Pole</div>
+              <div class="st-packet-line"></div>
+              <div class="st-packet-node" style="border-color:var(--primary);color:var(--primary);">LoRa / LTE</div>
+              <div class="st-packet-line teal"></div>
+              <div class="st-packet-node cobalt">Console</div>
+            </div>
+          </div>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);margin-top:20px;padding-top:14px;flex-wrap:wrap;gap:10px;">
             <span style="font-size:12px;color:var(--text-muted);">${next ? `Next: ${next.title}` : 'End of handbook — launch the live console.'}</span>
             ${next ? `<button class="st-btn-royal" data-ch="${next.id}">Next: ${next.title.replace(/^\d+\.\s*/, '')} →</button>` : `<button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>`}
@@ -2146,11 +2179,40 @@
       </div>`;
   }
 
+  function dispatchPatrolForSign(signId, unitName) {
+    if (!ent.dispatchedHits) ent.dispatchedHits = {};
+    const unit = unitName || 'Highway Patrol + Crane Unit';
+    ent.dispatchedHits[signId] = {
+      ts: new Date().toLocaleTimeString('en-IN', { hour12: false }),
+      unit
+    };
+    const stNow = window.EV.getState();
+    const inc = stNow.incidents.find(i => i.signId === signId && i.stage < 5);
+    let stageMsg = 'Crew dispatched';
+    if (inc) {
+      const nextStage = Math.min(4, inc.stage + 1);
+      inc.stage = nextStage;
+      inc.tech = unit;
+      const stName = (window.EV.STAGES && window.EV.STAGES[nextStage - 1]) ? window.EV.STAGES[nextStage - 1].short : `Stage ${nextStage}`;
+      const timeStr = new Date().toLocaleTimeString('en-IN', { hour12: false });
+      inc.history.push(`${timeStr} — ${unit} dispatched → Stage ${nextStage}: ${stName}`);
+      stageMsg = `Ticket ${inc.id} advanced to Stage ${nextStage}/5 (${stName})`;
+      window.EV.addLog(signId, `${unit} dispatched → Stage ${nextStage}/5 (${stName})`, 'ACK');
+    }
+    pushCauseAlert(signId, `Patrol + Crane Dispatched — ${stageMsg}`, 'warning', 'tilt');
+    window.EV.saveState();
+    saveEnt();
+    window.EV.toast(`Patrol + Crane Dispatched (${signId})`, stageMsg, 'success');
+    window.EV.render();
+  }
+
   // ===== REGISTER EXTENSION WITH BASE APP =====
   const ext = {
+    dispatchPatrol: dispatchPatrolForSign,
     navItems: [
       { id: 'home', label: 'Project Home', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
       { id: 'guide', label: 'App Guide', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>' },
+      { id: 'videos', label: 'Guide Videos', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>' },
       { id: 'structural', label: 'Hit vs. Tilt Alerts', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' },
       { id: 'crew', label: 'Crew & AI Proof', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
       { id: '3d', label: '3D Twin & Video', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>' },
@@ -2159,9 +2221,9 @@
       { id: 'webhooks', label: 'Alerts & Webhooks', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
       { id: 'sql', label: 'SQL Database', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>' }
     ],
-    hasTab: tab => ['home', 'guide', 'structural', 'crew', '3d', 'gmaps', 'export', 'webhooks', 'sql'].includes(tab),
+    hasTab: tab => ['home', 'guide', 'videos', 'structural', 'crew', '3d', 'gmaps', 'export', 'webhooks', 'sql'].includes(tab),
     renderTab: tab => {
-      if (tab === 'home') return renderHomePage();
+      if (tab === 'home' || tab === 'videos') return renderHomePage();
       if (tab === 'guide') return renderGuidePage();
       if (tab === 'structural') return renderStructuralPage();
       if (tab === 'crew') return renderCrewPortal();
@@ -2173,9 +2235,16 @@
       return '';
     },
     bindTab: (tab, ws) => {
-      if (tab === 'home') {
+      if (tab === 'home' || tab === 'videos') {
         ws.querySelectorAll('[data-go-tab]').forEach(b => b.onclick = () => window.EV.setTab(b.dataset.goTab));
+        const scrollToVids = () => {
+          const el = document.getElementById('walkthroughVideos');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        const j1 = document.getElementById('homeJumpVidTop'); if (j1) j1.onclick = scrollToVids;
+        const j2 = document.getElementById('homeJumpVidHero'); if (j2) j2.onclick = scrollToVids;
         startHomeWalkthroughVideos();
+        if (tab === 'videos') setTimeout(scrollToVids, 60);
         const mp = document.getElementById('vidMgrPlay');
         if (mp) mp.onclick = () => { homeVidState.mgr.playing = !homeVidState.mgr.playing; mp.textContent = homeVidState.mgr.playing ? '⏸ Pause' : '▶ Play'; };
         const cp = document.getElementById('vidCrewPlay');
@@ -2188,6 +2257,7 @@
       if (tab === 'guide') {
         ws.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { runtime.guideChapter = Number(b.dataset.ch); window.EV.render(); });
         ws.querySelectorAll('[data-go-tab]').forEach(b => b.onclick = () => window.EV.setTab(b.dataset.goTab));
+        const gv = document.getElementById('guideWatchVidBtn'); if (gv) gv.onclick = () => window.EV.setTab('videos');
       }
       if (tab === 'structural') {
         ws.querySelectorAll('[data-sa-inspect]').forEach(b => b.onclick = () => window.EV.inspectSign(b.dataset.saInspect));
