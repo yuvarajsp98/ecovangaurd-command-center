@@ -530,3 +530,74 @@ html.dark .ent-hit-chip {
 @media (max-width: 980px) {
   .st-home-hero, .st-bento-grid, .st-guide-shell { grid-template-columns: 1fr; }
 }
+
+/* ===== Home Page Animated Role Walkthrough Videos ===== */
+.st-vid-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+.st-vid-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-card);
+}
+.st-vid-canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #0B111E;
+}
+.st-vid-controls {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+}
+.st-vid-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--border);
+  overflow: hidden;
+}
+.st-vid-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  transition: width 0.12s linear;
+}
+.st-vid-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.st-vid-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.st-vid-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.st-vid-chip.crew.active {
+  background: #0F766E;
+  border-color: #0F766E;
+  color: #fff;
+}
+@media (max-width: 980px) {
+  .st-vid-grid { grid-template-columns: 1fr; }
+}
