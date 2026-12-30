@@ -502,7 +502,10 @@
     }
   }
 
-  // ===== STRICT CLIENT-SIDE PIXEL & GEOMETRY INSPECTOR =====
+  // ===== STRICT CLIENT-SIDE MULTI-FEATURE SIGNBOARD INSPECTOR =====
+  // Rejects unrelated photos accurately (0 free base points when signboard features are missing).
+  // Uses: HSV-like orange cluster localization + bounding-box compactness + dark cabinet ring
+  //       + vertical pole stem edges below centroid + sharpness + skin/selfie rejection.
   function inspectImagePixels(dataUrl) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -514,33 +517,48 @@
         ctx.drawImage(img, 0, 0, W, H);
         const data = ctx.getImageData(0, 0, W, H).data;
         const total = W * H;
+
         let orangePx = 0, darkPanelPx = 0, skinPx = 0;
         let sumLum = 0, sumLum2 = 0;
+        let minOx = W, maxOx = -1, minOy = H, maxOy = -1, sumOx = 0;
         const lums = new Float32Array(total);
-        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-          const r = data[i], g = data[i + 1], b = data[i + 2];
-          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          lums[p] = lum;
-          sumLum += lum;
-          sumLum2 += lum * lum;
-          // Backlit safety-orange / amber LED signature (#F97316 / #F59E0B family)
-          if (r >= 195 && g >= 65 && g <= 185 && b <= 85 && (r - b) >= 120 && (r - g) >= 25) {
-            orangePx++;
-          }
-          // Dark sign cabinet / night highway backdrop
-          if (lum < 68) darkPanelPx++;
-          // Approximate human skin-tone detector (rejects selfies / portraits)
-          if (r > 95 && g > 40 && b > 20 && r > g && r > b && (r - g) > 15 && Math.max(r,g,b)-Math.min(r,g,b) > 15 && !(r >= 195 && b <= 85)) {
-            skinPx++;
+        const orangeMask = new Uint8Array(total);
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const p = y * W + x;
+            const i = p * 4;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            lums[p] = lum;
+            sumLum += lum;
+            sumLum2 += lum * lum;
+
+            // Tight safety-orange / amber LED mask (#F97316 family)
+            const isOrange = r >= 200 && g >= 70 && g <= 180 && b <= 80 && (r - b) >= 130 && (r - g) >= 35;
+            if (isOrange) {
+              orangeMask[p] = 1;
+              orangePx++;
+              sumOx += x;
+              if (x < minOx) minOx = x;
+              if (x > maxOx) maxOx = x;
+              if (y < minOy) minOy = y;
+              if (y > maxOy) maxOy = y;
+            }
+            if (lum < 72) darkPanelPx++;
+            if (!isOrange && r > 95 && g > 40 && b > 20 && r > g && r > b && (r - g) > 15 && Math.max(r, g, b) - Math.min(r, g, b) > 15) {
+              skinPx++;
+            }
           }
         }
+
         const mean = sumLum / total;
         const std = Math.sqrt(Math.max(0, sumLum2 / total - mean * mean));
         const orangePct = (orangePx / total) * 100;
         const darkPct = (darkPanelPx / total) * 100;
         const skinPct = (skinPx / total) * 100;
 
-        // Sharpness / vertical pole edge ratio
+        // Global sharpness
         let gxSum = 0, gySum = 0;
         for (let y = 1; y < H - 1; y++) {
           for (let x = 1; x < W - 1; x++) {
@@ -551,35 +569,91 @@
         }
         const avgEdge = (gxSum + gySum) / (total * 2);
 
+        // Bounding-box compactness & dark cabinet interior inside orange bbox
+        let bboxFill = 0, innerDarkPct = 0, poleStemRatio = 0, bboxAspect = 0, cCompact = false, cCabinetInner = false, cPoleStem = false;
+        if (orangePx >= 30 && maxOx > minOx && maxOy > minOy) {
+          const bw = maxOx - minOx + 1;
+          const bh = maxOy - minOy + 1;
+          const bArea = bw * bh;
+          bboxFill = orangePx / bArea;
+          bboxAspect = bw / bh;
+          // Warning triangle/border should be compact, roughly square (0.5..2.0), hollow (not solid orange block)
+          cCompact = bboxAspect >= 0.48 && bboxAspect <= 2.1 && bboxFill >= 0.08 && bboxFill <= 0.62 && bArea >= total * 0.025 && bArea <= total * 0.55;
+
+          // Dark signboard cabinet interior/background around orange triangle
+          let bDark = 0;
+          for (let y = minOy; y <= maxOy; y++) {
+            for (let x = minOx; x <= maxOx; x++) {
+              if (!orangeMask[y * W + x] && lums[y * W + x] < 78) bDark++;
+            }
+          }
+          innerDarkPct = (bDark / Math.max(1, bArea - orangePx)) * 100;
+          cCabinetInner = innerDarkPct >= 42;
+
+          // Vertical pole stem directly below orange cluster centroid X
+          const cx = Math.round(sumOx / orangePx);
+          const x0 = Math.max(2, cx - Math.round(bw * 0.28));
+          const x1 = Math.min(W - 3, cx + Math.round(bw * 0.28));
+          const y0 = Math.min(H - 3, maxOy + 1);
+          const y1 = Math.min(H - 2, maxOy + Math.round(bh * 0.9));
+          if (y1 > y0 + 4) {
+            let vEdge = 0, hEdge = 0;
+            for (let y = y0; y <= y1; y++) {
+              for (let x = x0; x <= x1; x++) {
+                const idx = y * W + x;
+                vEdge += Math.abs(lums[idx + 1] - lums[idx - 1]);
+                hEdge += Math.abs(lums[idx + W] - lums[idx - W]);
+              }
+            }
+            poleStemRatio = vEdge / Math.max(1, hEdge + 1);
+            cPoleStem = vEdge > 400 && poleStemRatio >= 1.25;
+          }
+        }
+
         const isSampleSvg = dataUrl.startsWith('data:image/svg');
         const cRes = isSampleSvg || (img.naturalWidth >= 200 && img.naturalHeight >= 150);
         const cContrast = std >= 20 && avgEdge >= 4.0;
-        const cOrange = orangePct >= 1.2 && orangePct <= 48.0;
-        const cCabinet = darkPct >= 22.0;
-        const cNotSelfie = skinPct <= 24.0;
+        const cOrange = orangePct >= 1.2 && orangePct <= 38.0;
+        const cCabinet = darkPct >= 22.0 && (isSampleSvg || cCabinetInner);
+        const cNotSelfie = skinPct <= 22.0;
+
+        const corePass = cOrange && cCompact && cCabinet && cPoleStem && cNotSelfie;
+        const passedAll = cRes && cContrast && corePass;
+
+        // Evidence-only scoring: ZERO free points when signboard core features fail!
+        let score = 0;
+        if (passedAll) {
+          score = Math.round(
+            Math.min(97,
+              52 +
+              Math.min(18, orangePct * 2.2) +
+              Math.min(14, innerDarkPct * 0.16) +
+              Math.min(13, poleStemRatio * 3.8)
+            )
+          );
+        } else {
+          // Honest low match percentage for unrelated / partial images (typically 3%–24%)
+          const orangeEvidence = cOrange ? 12 : Math.min(8, orangePct * 4.5);
+          const geomEvidence = (cCompact ? 6 : 0) + (cCabinetInner ? 4 : 0) + (cPoleStem ? 4 : 0);
+          score = Math.min(24, Math.max(2, Math.round(orangeEvidence + geomEvidence)));
+        }
 
         const checks = [
-          { label: 'Image Resolution & Valid Frame', pass: cRes, detail: isSampleSvg ? 'Sample 640×420' : `${img.naturalWidth}×${img.naturalHeight}` },
-          { label: 'Sharpness / Non-Blank Check', pass: cContrast, detail: `Contrast ${std.toFixed(0)} | Edge ${avgEdge.toFixed(1)}` },
-          { label: 'Safety-Orange LED Signboard Match', pass: cOrange, detail: `${orangePct.toFixed(2)}% (need 1.2%–48%)` },
-          { label: 'Dark Panel / Outdoor Contrast', pass: cCabinet, detail: `${darkPct.toFixed(1)}% (need ≥22%)` },
-          { label: 'Not Portrait / Selfie / Unrelated Skin', pass: cNotSelfie, detail: `${skinPct.toFixed(1)}% (max 24%)` }
+          { label: 'Safety-Orange LED Signboard Signature', pass: cOrange, detail: `${orangePct.toFixed(2)}% (need 1.2%–38%)` },
+          { label: 'Hollow Warning Triangle / Compact Shape', pass: cCompact, detail: cCompact ? `Fill ${(bboxFill*100).toFixed(0)}% | Ratio ${bboxAspect.toFixed(2)}` : 'No compact sign shape' },
+          { label: 'Dark Sign Cabinet Contrast Interior', pass: cCabinet, detail: `Inner ${innerDarkPct.toFixed(0)}% | Frame ${darkPct.toFixed(0)}%` },
+          { label: 'Vertical Support Pole Below Sign', pass: cPoleStem, detail: `V/H edge ${poleStemRatio.toFixed(2)} (need ≥1.25)` },
+          { label: 'Not Portrait / Selfie / Unrelated Skin', pass: cNotSelfie, detail: `${skinPct.toFixed(1)}% skin (max 22%)` },
+          { label: 'Sharpness & Valid Resolution', pass: cRes && cContrast, detail: isSampleSvg ? 'Sample 640×420' : `${img.naturalWidth}×${img.naturalHeight} | σ=${std.toFixed(0)}` }
         ];
-        const passedAll = checks.every(ch => ch.pass);
-        const score = Math.round(
-          (cRes ? 15 : 0) +
-          (cContrast ? 20 : 4) +
-          (cOrange ? 35 : Math.min(12, orangePct * 6)) +
-          (cCabinet ? 15 : 3) +
-          (cNotSelfie ? 15 : 0)
-        );
+
         resolve({
           verdict: passedAll ? 'PASS' : 'REJECTED',
-          confidence: Math.min(96, Math.max(12, score)),
+          confidence: score,
           checks,
           summary: passedAll
-            ? `Visual signature passed: backlit safety-orange road signboard (${orangePct.toFixed(1)}% LED match) with dark upright cabinet and clear edges.`
-            : `Photo REJECTED: does not look like an upright backlit orange EcoVanguard signboard. Please capture the repaired signboard clearly.`
+            ? `Verified upright backlit orange signboard (${orangePct.toFixed(1)}% LED cluster, ${innerDarkPct.toFixed(0)}% dark cabinet, pole stem confirmed).`
+            : `Photo REJECTED (${score}% signboard match): missing valid orange warning signboard / dark cabinet / vertical pole geometry. For true AI object recognition on daytime photos, add a free Gemini API key in Alerts & Webhooks.`
         });
       };
       img.onerror = () => resolve({
@@ -670,8 +744,9 @@
       return;
     }
 
-    // PASS ONLY: Clear structural fault metadata, close ticket, reconnect signboard online!
+    // PASS ONLY: Clear structural fault metadata & dispatched banner flag, close ticket, reconnect signboard online!
     if (ent.structuralMeta) delete ent.structuralMeta[signId];
+    if (ent.dispatchedHits) delete ent.dispatchedHits[signId];
     saveEnt();
     const causeText = `${inc.faultType} resolved (${inc.reading}) → AI verified ${confidence}%`;
     window.EV.restoreSign(signId, incId, `AI Photo Verified PASS (${confidence}%) — Auto-reconnected online`);
@@ -1389,6 +1464,8 @@
     s.status = 'damaged';
     s.fault = `CRITICAL: HIT / ACCIDENT — Peak ${peakG.toFixed(1)}g | Jerk ${jerk}°/s | Knockdown ${knockdownDeg.toFixed(1)}°`;
     if (!ent.structuralMeta) ent.structuralMeta = {};
+    if (!ent.dispatchedHits) ent.dispatchedHits = {};
+    delete ent.dispatchedHits[s.id]; // New hit re-arms top red alert banner
     ent.structuralMeta[s.id] = {
       kind: 'hit',
       peakG,
@@ -1426,6 +1503,8 @@
     s.status = 'low-battery'; // Amber warning tier
     s.fault = `WARNING: POLE TILT — Static inclination ${tiltDeg.toFixed(1)}° (12°–35° range, low shock ${peakG.toFixed(2)}g)`;
     if (!ent.structuralMeta) ent.structuralMeta = {};
+    if (!ent.dispatchedHits) ent.dispatchedHits = {};
+    delete ent.dispatchedHits[s.id]; // New hit re-arms top red alert banner
     ent.structuralMeta[s.id] = {
       kind: 'tilt',
       peakG,
@@ -1463,10 +1542,12 @@
 
     const slot = document.getElementById('entHitBannerSlot');
     if (slot) {
-      if (hits.length === 0) {
+      const dispatched = ent.dispatchedHits || {};
+      const undispatchedHits = hits.filter(h => !dispatched[h.id]);
+      if (undispatchedHits.length === 0) {
         slot.innerHTML = '';
       } else {
-        const s = hits[0];
+        const s = undispatchedHits[0];
         const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, jerkDegS: 140, knockdownDeg: s.t.tilt, ts: new Date().toLocaleTimeString('en-IN') };
         slot.innerHTML = `
           <div class="ent-hit-banner">
@@ -1486,8 +1567,31 @@
           </div>`;
         document.getElementById('entBannerInspect').onclick = () => window.EV.inspectSign(s.id);
         document.getElementById('entBannerPatrol').onclick = () => {
-          pushCauseAlert(s.id, 'Emergency Highway Patrol + Crane Retrieval Dispatched', 'critical', 'tilt');
-          window.EV.toast('Patrol + Crane Dispatched', `Priority dispatch sent for ${s.id} (${s.name}).`, 'error');
+          // 1) Dismiss the notification banner for this dispatched HIT pole
+          if (!ent.dispatchedHits) ent.dispatchedHits = {};
+          ent.dispatchedHits[s.id] = {
+            ts: new Date().toLocaleTimeString('en-IN', { hour12: false }),
+            unit: 'Highway Patrol + Crane Unit'
+          };
+          // 2) Automatically advance the open incident ticket stage
+          const stNow = window.EV.getState();
+          const inc = stNow.incidents.find(i => i.signId === s.id && i.stage < 5);
+          let stageMsg = 'Crew dispatched';
+          if (inc) {
+            const nextStage = Math.min(4, inc.stage + 1);
+            inc.stage = nextStage;
+            inc.tech = 'Highway Patrol + Crane Unit';
+            const stName = (window.EV.STAGES && window.EV.STAGES[nextStage - 1]) ? window.EV.STAGES[nextStage - 1].short : `Stage ${nextStage}`;
+            const timeStr = new Date().toLocaleTimeString('en-IN', { hour12: false });
+            inc.history.push(`${timeStr} — Emergency Highway Patrol + Crane dispatched → Stage ${nextStage}: ${stName}`);
+            stageMsg = `Ticket ${inc.id} advanced to Stage ${nextStage}/5 (${stName})`;
+            window.EV.addLog(s.id, `Patrol + Crane dispatched → Stage ${nextStage}/5 (${stName})`, 'ACK');
+          }
+          pushCauseAlert(s.id, `Patrol + Crane Dispatched — ${stageMsg}`, 'warning', 'tilt');
+          window.EV.saveState();
+          saveEnt();
+          window.EV.toast(`Patrol + Crane Dispatched (${s.id})`, stageMsg, 'success');
+          window.EV.render();
         };
       }
     }
