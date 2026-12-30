@@ -6,18 +6,18 @@
   <title>EcoVanguard Command Center — Smart Highway IoT Fleet</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./enterprise-suite.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&family=Reddit+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./enterprise-suite.css?v=20261231" />
   <style>
     :root {
       --bg-canvas: #FAF8FF;
       --bg-sidebar: #FFFFFF;
-      --bg-topbar: rgba(255, 255, 255, 0.94);
+      --bg-topbar: #FFFFFF;
       --bg-surface: #FFFFFF;
       --bg-inset: #F3F2FE;
       --bg-inset-strong: #EDEDF9;
-      --border: #D5D7E6;
-      --border-strong: #C4C5D7;
+      --border: #C4C5D7;
+      --border-strong: #9DA0B6;
       --text: #1A1B23;
       --text-muted: #434655;
       --text-dim: #747686;
@@ -25,6 +25,8 @@
       --primary: #0037B0;
       --primary-hover: #1D4ED8;
       --primary-soft: #EDEDF9;
+      --solar-gold: #805600;
+      --solar-gold-bg: #FEB63C;
       --orange: #0037B0;
       --amber: #B45309;
       --amber-bg: #FEF3C7;
@@ -38,7 +40,7 @@
       --map-road: #CBD5E1;
       --map-text: #1A1B23;
       --map-text-sub: #434655;
-      --shadow-card: 0 1px 3px rgba(26, 27, 35, 0.04), 0 1px 2px rgba(26, 27, 35, 0.03);
+      --shadow-card: none;
       --danger-text: #93000A;
     }
     html.dark {
@@ -73,16 +75,17 @@
       --danger-text: #FCA5A5;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg-canvas); color: var(--text); overflow: hidden; }
-    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    html, body { height: 100%; font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg-canvas); color: var(--text); overflow: hidden; }
+    h1, h2, h3, .brand-title, .st-hero-title, .map-title { font-family: 'Outfit', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif; }
+    .mono { font-family: 'Reddit Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
     button, input, select { font-family: inherit; }
     button { cursor: pointer; }
 
     /* Layout shell */
     .app-shell { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
     .sidebar {
-      width: 252px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; transition: width .2s ease, transform .2s ease; z-index: 40;
+      width: 240px; flex-shrink: 0; background: var(--bg-sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; transition: width 220ms cubic-bezier(0.2,0,0,1), transform 220ms cubic-bezier(0.2,0,0,1); z-index: 40;
     }
     .sidebar.collapsed { width: 72px; }
     .sidebar-brand {
@@ -111,13 +114,18 @@
 
     .nav-list { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
     .nav-btn {
-      width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 12px;
-      border-radius: 11px; border: 1px solid transparent; background: transparent;
-      color: var(--text-muted); font-size: 13px; font-weight: 600; transition: all .15s; position: relative;
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+      border-radius: 6px; border: 1px solid transparent; background: transparent;
+      color: var(--text-muted); font-size: 13px; font-weight: 600; transition: all 100ms ease-out; position: relative;
       text-align: left;
     }
-    .nav-btn:hover { background: rgba(148,163,184,.1); color: var(--text); }
-    .nav-btn.active { background: var(--primary-soft); border-color: var(--border-strong); color: var(--primary); }
+    .nav-btn:hover { background: var(--bg-inset); color: var(--text); }
+    .nav-btn.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .nav-divider {
+      margin: 10px 6px 4px; padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-dim);
+    }
+    .sidebar.collapsed .nav-divider { font-size: 0; margin: 6px 8px; padding-top: 6px; }
     .nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
     .nav-badge {
       margin-left: auto; border-radius: 99px; padding: 1px 7px; font-size: 10px; font-weight: 700;
@@ -140,7 +148,7 @@
     /* Main column */
     .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
     .topbar {
-      background: var(--bg-topbar); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
+      background: var(--bg-topbar); border-bottom: 1px solid var(--border);
       z-index: 30; flex-shrink: 0;
     }
     .topbar-row1 {
@@ -201,11 +209,12 @@
     .kpi-pill.orange .kpi-val { color: var(--amber); }
 
     /* Workspace */
-    .workspace { flex: 1; overflow-y: auto; padding: 16px 18px 80px; }
+    .workspace { flex: 1; overflow-y: auto; padding: 18px 20px 80px; }
     .card {
-      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px;
-      backdrop-filter: blur(12px); box-shadow: var(--shadow-card);
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: var(--shadow-card);
     }
+    html.dark .card { backdrop-filter: blur(12px); }
     .grid-overview { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 16px; }
     .grid-bottom { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr); gap: 16px; margin-top: 16px; }
     .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 14px; }
@@ -275,10 +284,14 @@
 
     .quick-poles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .qp-card {
-      padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-inset);
-      text-align: left; color: var(--text); transition: border-color .15s;
+      padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-inset);
+      text-align: left; color: var(--text); transition: border-color 100ms ease-out;
     }
-    .qp-card:hover { border-color: #F97316; }
+    .qp-card:hover { border-color: var(--primary); }
+    .qp-card.damaged { border-color: #BA1A1A; background: #FFDAD6; }
+    .qp-card.low-battery { border-color: #B45309; background: #FEF3C7; }
+    html.dark .qp-card.damaged { border-color: #EF4444; background: rgba(127, 29, 29, 0.28); }
+    html.dark .qp-card.low-battery { border-color: #F59E0B; background: rgba(120, 53, 15, 0.28); }
 
     .log-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; max-height: 215px; overflow-y: auto; }
     .log-item { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-inset); font-size: 11px; }
@@ -425,22 +438,24 @@
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
     .btn-primary {
-      padding: 8px 13px; border-radius: 9px; border: none; background: #F97316; color: #fff;
-      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 6px; border: none; background: var(--primary); color: #fff;
+      font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: background 100ms ease-out;
     }
+    .btn-primary:hover { background: var(--primary-hover); }
     .btn-danger {
-      padding: 8px 13px; border-radius: 9px; border: none; background: #DC2626; color: #fff;
-      font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 6px; border: none; background: #BA1A1A; color: #fff;
+      font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: filter 100ms ease-out;
     }
+    .btn-danger:hover { filter: brightness(1.08); }
     .btn-emerald {
-      padding: 7px 11px; border-radius: 8px; border: none; background: #059669; color: #fff;
-      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 11px; border-radius: 6px; border: none; background: #0F766E; color: #fff;
+      font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     }
     .btn-outline {
-      padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-inset);
-      color: var(--text); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-surface);
+      color: var(--text); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; transition: border-color 100ms ease-out;
     }
-    .btn-outline:hover { border-color: #F97316; }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
 
     /* Mobile drawer overlay */
     .mobile-scrim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 35; }
@@ -650,7 +665,9 @@
         selectedId: null,
         boardView: 'grid',
         statusFilter: 'all',
-        triageView: 'kanban',
+        triageView: 'split',
+        triageFilter: 'all',
+        triageSelectedId: null,
         floatOpen: false,
         dark: false,
         mapZoom: 1,
@@ -799,18 +816,46 @@
         const healthy = state.signs.filter(s => s.status === 'healthy').length;
         const lowBatt = state.signs.filter(s => s.status === 'low-battery').length;
         const damaged = state.signs.filter(s => s.status === 'damaged').length;
+        const openFaults = state.incidents.filter(i => i.stage < 5).length;
 
-        document.getElementById('navList').innerHTML = NAV_ITEMS.map(item => `
+        const resourceIds = ['guide', 'videos', 'home'];
+        const primaryNav = NAV_ITEMS.filter(i => !resourceIds.includes(i.id));
+        const resourceNav = resourceIds.map(id => NAV_ITEMS.find(i => i.id === id)).filter(Boolean);
+        const navBtnHtml = item => `
           <button class="nav-btn ${ui.tab===item.id?'active':''}" data-nav="${item.id}" title="${item.label}">
             ${item.icon}
             <span class="hide-collapsed">${item.label}</span>
             ${item.id==='triage' && (damaged+lowBatt>0) ? `<span class="nav-badge mono">${damaged+lowBatt}</span>`:''}
-          </button>`).join('');
+          </button>`;
+        document.getElementById('navList').innerHTML =
+          primaryNav.map(navBtnHtml).join('') +
+          (resourceNav.length ? `<div class="nav-divider">Resources</div>` + resourceNav.map(navBtnHtml).join('') : '');
         document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
           ui.tab = b.dataset.nav;
           closeMobileMenu();
           render();
+          const ws = document.getElementById('workspace');
+          if (ws) ws.scrollTop = 0;
         });
+
+        let qrWrap = document.getElementById('quickRouteChips');
+        if (!qrWrap) {
+          const tbRight = document.querySelector('.topbar-right');
+          if (tbRight) {
+            qrWrap = document.createElement('div');
+            qrWrap.id = 'quickRouteChips';
+            qrWrap.style.cssText = 'display:inline-flex;gap:6px;align-items:center;';
+            tbRight.insertBefore(qrWrap, tbRight.firstChild);
+          }
+        }
+        if (qrWrap) {
+          qrWrap.innerHTML = ui.tab === 'triage'
+            ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`
+            : ui.tab === 'analytics'
+            ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button>`
+            : `<button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`;
+          qrWrap.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { ui.tab = b.dataset.qr; render(); });
+        }
 
         document.getElementById('corridorPills').innerHTML = CORRIDORS.map(c =>
           `<button class="pill-btn ${ui.corridor===c?'active':''}" data-cor="${c}">${c}</button>`).join('');
@@ -914,12 +959,16 @@
                   <button class="map-zbtn" id="zReset" title="Reset view">↺</button>
                 </div>
                 <div class="map-legend">
-                  <span class="leg-item"><span class="leg-dot" style="background:#10B981;"></span>Optimal</span>
-                  <span class="leg-item"><span class="leg-dot" style="background:#F59E0B;"></span>Eco / Low Batt</span>
-                  <span class="leg-item"><span class="leg-dot" style="background:#EF4444;box-shadow:0 0 8px #EF4444;"></span>Damaged / Fault</span>
-                  <span class="leg-item"><span class="leg-dot" style="background:#64748B;"></span>Maintenance</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#0F766E;"></span>Optimal</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#B45309;"></span>Eco / Low Batt</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#BA1A1A;"></span>Damaged / Fault</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#747686;"></span>Maintenance</span>
                 </div>
               </div>
+              ${(() => {
+                const sp = state.signs.find(x => x.id === ui.selectedId) || state.signs.find(x => x.status === 'damaged') || state.signs[0];
+                return sp ? `<div style="padding:0 14px 12px;"><span class="st-selected-pill">Selected: <strong style="color:var(--primary);">${sp.id}</strong> · Batt ${Math.round(sp.t.soc)}% · LED ${sp.t.br}% · Tilt ${sp.t.tilt.toFixed(1)}°</span></div>` : '';
+              })()}
             </section>
 
             <div style="display:flex;flex-direction:column;gap:16px;">
@@ -964,7 +1013,7 @@
               </div>
               <div class="quick-poles">
                 ${list.map(s=>`
-                  <button class="qp-card" style="${s.status==='damaged'?'border-color:#EF4444;background:rgba(255,218,214,0.35);':s.status==='low-battery'?'border-color:#D97706;background:rgba(254,243,199,0.45);':''}" data-inspect="${s.id}" data-qp="${s.id}">
+                  <button class="qp-card ${s.status==='damaged'?'damaged':s.status==='low-battery'?'low-battery':''}" data-inspect="${s.id}" data-qp="${s.id}">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span class="mono" style="font-size:11px;font-weight:700;">${s.id.replace('EV-','')}</span>
                       <span class="qp-dot" style="width:8px;height:8px;border-radius:99px;background:${stColor(s.status)};"></span>
@@ -1051,19 +1100,140 @@
       function renderTriage() {
         const healthy = state.signs.filter(s => s.status === 'healthy');
         const options = (healthy.length ? healthy : state.signs).map(s => `<option value="${s.id}">${s.id} — ${s.name}</option>`).join('');
+        const openIncs = state.incidents.filter(i => i.stage < 5);
+        const stageCounts = STAGES.map(st => state.incidents.filter(i => i.stage === st.s).length);
+        const hitCount = openIncs.filter(i => /hit|impact|knockdown/i.test(i.faultType)).length;
+
+        const filtFn = inc => {
+          if (ui.triageFilter === 'hit') return /hit|impact|knockdown/i.test(inc.faultType);
+          if (ui.triageFilter === 'hardware') return /led|hardware|open/i.test(inc.faultType);
+          if (ui.triageFilter === 'battery') return /batt|soc|low/i.test(inc.faultType);
+          if (ui.triageFilter?.startsWith('stage:')) return inc.stage === Number(ui.triageFilter.split(':')[1]);
+          return true;
+        };
+        const queueList = (ui.triageFilter?.startsWith('stage:') ? state.incidents : openIncs).filter(filtFn);
+        const selectedInc = state.incidents.find(i => i.id === ui.triageSelectedId) || queueList[0] || state.incidents[0];
+        const selSign = selectedInc ? state.signs.find(s => s.id === selectedInc.signId) : null;
+
         const head = `
-          <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+          <div class="st-triage-banner">
             <div>
-              <div style="font-size:15px;font-weight:800;">Broken Signage Tracking & 5-Stage Retrieval Pipeline</div>
-              <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Auto-flags MPU6050 Tilt &gt; 15° • LED Open-Circuit 0 mA at night • Battery &lt; 15% • Heartbeat Offline &gt; 10m</div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="width:9px;height:9px;border-radius:99px;background:#BA1A1A;display:inline-block;"></span>
+                <strong style="font-size:15px;font-family:'Outfit',sans-serif;">Active Field Response · Mysuru &amp; Ramanagara Units</strong>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${openIncs.length} open incidents · Average crane dispatch ETA 14 min · AI tilt &lt; 1.5° verification</div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <span class="mono" style="padding:4px 10px;border-radius:9999px;background:#FFDAD6;border:1px solid #FCA5A5;color:#93000A;font-size:10.5px;font-weight:700;">${hitCount} CRITICAL HIT · 250ms STROBE</span>
               <select id="impactTarget" class="icon-btn mono">${options}</select>
-              <button id="simImpactBtn" class="btn-danger">⚡ Simulate Pole Impact / Damage</button>
-              <button class="pill-btn ${ui.triageView==='kanban'?'active':''}" style="border:1px solid var(--border);padding:7px 11px;border-radius:8px;" data-tv="kanban">Kanban</button>
-              <button class="pill-btn ${ui.triageView==='timeline'?'active':''}" style="border:1px solid var(--border);padding:7px 11px;border-radius:8px;" data-tv="timeline">Timeline</button>
+              <button id="simImpactBtn" class="btn-danger">⚡ Simulate Impact</button>
+              <div style="display:inline-flex;gap:3px;padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-surface);">
+                <button class="pill-btn ${ui.triageView==='split'?'active':''}" data-tv="split">Split</button>
+                <button class="pill-btn ${ui.triageView==='kanban'?'active':''}" data-tv="kanban">Kanban</button>
+                <button class="pill-btn ${ui.triageView==='timeline'?'active':''}" data-tv="timeline">Timeline</button>
+              </div>
             </div>
+          </div>
+          <div class="st-stage-strip">
+            ${STAGES.map((st, idx) => {
+              const cnt = stageCounts[idx];
+              const act = ui.triageFilter === 'stage:' + st.s;
+              const col = st.s === 1 ? '#BA1A1A' : st.s === 2 ? '#0037B0' : st.s === 5 ? '#0F766E' : 'var(--text)';
+              return `<button class="st-stage-kpi ${act?'active':''}" data-tf="${act?'all':'stage:'+st.s}">
+                <div style="font-size:11px;color:var(--text-muted);font-weight:600;">Stage ${st.s} · ${st.short.split(' ')[0]}</div>
+                <div class="mono" style="font-size:22px;font-weight:700;color:${col};margin-top:4px;">${cnt}</div>
+              </button>`;
+            }).join('')}
           </div>`;
+
+        if (ui.triageView === 'split') {
+          const badgeFor = inc => {
+            if (/hit|impact|knockdown/i.test(inc.faultType)) return `<span class="mono" style="padding:2px 8px;border-radius:9999px;background:#FFDAD6;color:#93000A;font-size:10px;font-weight:700;">CRITICAL HIT</span>`;
+            if (/batt|soc|low/i.test(inc.faultType)) return `<span class="mono" style="padding:2px 8px;border-radius:9999px;background:#FEF3C7;color:#78350F;font-size:10px;font-weight:700;">LOW BATTERY</span>`;
+            return `<span class="mono" style="padding:2px 8px;border-radius:9999px;background:var(--bg-inset-strong);color:var(--text-muted);font-size:10px;font-weight:700;">HARDWARE FAULT</span>`;
+          };
+          return head + `
+            <div class="st-triage-split">
+              <div>
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                  <strong style="font-size:16px;font-family:'Outfit',sans-serif;">Active Fault Queue (${queueList.length})</strong>
+                  <div style="display:inline-flex;gap:4px;padding:3px;border-radius:9999px;border:1px solid var(--border);background:var(--bg-surface);">
+                    ${[['all',`All (${openIncs.length})`],['hit','Critical Hit'],['hardware','Hardware'],['battery','Low Batt']].map(([k,l])=>`<button class="pill-btn ${ui.triageFilter===k?'active':''}" style="border-radius:9999px;font-size:10.5px;padding:4px 9px;" data-tf="${k}">${l}</button>`).join('')}
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  ${queueList.length === 0 ? `<div class="card pad" style="text-align:center;color:#0F766E;font-weight:600;">No incidents match this filter.</div>` :
+                    queueList.map(inc => {
+                      const isSel = selectedInc && selectedInc.id === inc.id;
+                      const kind = /hit|impact|knockdown/i.test(inc.faultType) ? '' : /batt|soc|low/i.test(inc.faultType) ? 'warn' : 'ok';
+                      return `<button class="st-queue-card ${isSel?'selected '+kind:''}" data-tsel="${inc.id}">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span class="mono" style="font-size:11.5px;font-weight:700;color:var(--text-muted);">${inc.signId}</span>
+                            ${badgeFor(inc)}
+                          </div>
+                          <span class="mono" style="padding:2px 8px;border-radius:9999px;background:${inc.stage===5?'#CCFBF1':/hit|impact/i.test(inc.faultType)?'#BA1A1A':'var(--bg-inset-strong)'};color:${inc.stage===5?'#134E4A':/hit|impact/i.test(inc.faultType)?'#fff':'var(--text-muted)'};font-size:10px;font-weight:700;">STAGE ${inc.stage}/5</span>
+                        </div>
+                        <div style="font-size:15px;font-weight:700;margin-top:6px;">${inc.faultType} — ${inc.signName}</div>
+                        <div class="mono" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:10.5px;">
+                          <span style="padding:3px 8px;border-radius:6px;background:var(--bg-inset);border:1px solid var(--border);">${inc.reading}</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:11.5px;">
+                          <span style="color:var(--text-muted);">Assigned: <strong style="color:var(--text);">${inc.tech}</strong></span>
+                          <span style="color:var(--primary);font-weight:700;">Inspect &amp; Dispatch ›</span>
+                        </div>
+                      </button>`;
+                    }).join('')}
+                </div>
+              </div>
+
+              ${selectedInc ? `
+              <aside class="card pad" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <div class="mono" style="font-size:11px;font-weight:700;color:#BA1A1A;">${selectedInc.signId}</div>
+                    <h3 style="font-size:18px;font-weight:700;margin-top:2px;">${selectedInc.signName}</h3>
+                  </div>
+                  <span class="mono" style="padding:3px 9px;border-radius:9999px;background:#BA1A1A;color:#fff;font-size:10px;font-weight:700;">STAGE ${selectedInc.stage}/5</span>
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Pipeline Progress</div>
+                  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:9.5px;font-weight:700;">
+                    ${['1. Alert','2. Triage','3. Dispatch','4. Repair','5. AI Proof'].map((lbl,idx)=>`<div style="text-align:center;padding:6px 2px;border-radius:6px;background:${idx+1<selectedInc.stage?'#CCFBF1':idx+1===selectedInc.stage?'#0037B0':'var(--bg-inset)'};color:${idx+1<selectedInc.stage?'#134E4A':idx+1===selectedInc.stage?'#fff':'var(--text-dim)'};">${lbl}</div>`).join('')}
+                  </div>
+                </div>
+                <div class="stat-mini mono" style="font-size:11px;line-height:1.6;">
+                  <div>${selectedInc.faultType} · ${selectedInc.reading}</div>
+                  ${selSign ? `<div>Batt ${Math.round(selSign.t.soc)}% (${selSign.t.v.toFixed(2)}V) · Tilt ${selSign.t.tilt.toFixed(1)}° · LED ${selSign.t.br}%</div>` : ''}
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Triage Diagnostic Checks</div>
+                  <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+                    <div class="stat-mini" style="display:flex;justify-content:space-between;padding:8px 10px;"><span>IMU Threshold (&gt;2.5g / 35°)</span><strong class="mono" style="color:${/hit|impact/i.test(selectedInc.faultType)?'#BA1A1A':'#0F766E'};">${/hit|impact/i.test(selectedInc.faultType)?'CONFIRMED':'CLEAR'}</strong></div>
+                    <div class="stat-mini" style="display:flex;justify-content:space-between;padding:8px 10px;"><span>Unit ETA from Regional Hub</span><strong class="mono">14 min (8.2 km)</strong></div>
+                  </div>
+                </div>
+                <div>
+                  <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Assign Patrol &amp; Crane Unit</div>
+                  <select class="icon-btn" style="width:100%;padding:8px 10px;font-size:12px;" data-tech="${selectedInc.id}">
+                    ${TECHS.map(t=>`<option value="${t}" ${selectedInc.tech===t?'selected':''}>${t}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="stat-mini" style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">
+                  <strong style="color:var(--text);">AI Photo &amp; Tilt Signoff</strong><br/>
+                  Awaiting field photo upload and IMU tilt &lt; 1.5° confirmation before closing.
+                </div>
+                ${selectedInc.stage < 5 ? `
+                  <button class="btn-danger" style="width:100%;justify-content:center;padding:11px;" data-dispatch-patrol="${selectedInc.signId}">🛡 Dispatch Patrol + Crane</button>
+                  <div style="display:flex;gap:8px;">
+                    <button class="btn-outline" style="flex:1;justify-content:center;" data-inspect="${selectedInc.signId}">Inspect Digital Twin</button>
+                    ${selectedInc.stage < 4 ? `<button class="btn-outline" style="flex:1;justify-content:center;color:var(--primary);border-color:var(--primary);" data-adv="${selectedInc.id}">Advance ›</button>` : `<button class="btn-emerald" style="flex:1;" data-restore="${selectedInc.id}">✓ Restore</button>`}
+                  </div>
+                ` : `<div class="stat-mini" style="text-align:center;color:#0F766E;font-weight:700;background:#CCFBF1;">✓ Verified &amp; Restored Online</div>`}
+              </aside>` : ''}
+            </div>`;
+        }
 
         if (ui.triageView === 'kanban') {
           return head + `<div class="kanban">${STAGES.map(st => {
@@ -1116,13 +1286,13 @@
       }
 
       function renderAnalytics() {
-        const avgSolar = state.signs.reduce((a,s)=>a+s.t.solar,0)/state.signs.length;
-        const avgWind = state.signs.reduce((a,s)=>a+s.t.wind,0)/state.signs.length;
+        const totalSolar = state.signs.reduce((a,s)=>a+s.t.solar,0);
+        const totalWind = state.signs.reduce((a,s)=>a+s.t.wind,0);
         const avgAuto = state.signs.reduce((a,s)=>a+s.t.autoD,0)/state.signs.length;
 
         const base24 = [
-          ['00',0,6.2,4.8],['02',0,5.4,4.4],['04',0,6.8,4.6],['06',2.1,7.2,5.2],['08',8.4,5.8,3.1],['10',14.6,4.9,1.6],
-          ['12',17.8,6.4,1.4],['14',16.2,7.9,1.5],['16',10.4,9.2,2.4],['18',3.2,8.5,5.8],['20',0,7.4,6.4],['22',0,6.6,5.5]
+          ['00:00',0,52,38],['02:00',0,56,36],['04:00',0,54,35],['06:00',22,52,30],['08:00',68,48,22],['10:00',118,54,20],
+          ['12:00',142,66,24],['14:00',132,74,28],['16:00',92,82,36],['18:00',38,88,48],['20:00',0,84,52],['22:00',0,72,44]
         ].map(([h,so,wi,lo])=>({
           h, so: +(so * (state.env.override?1-(state.env.rain/100)*0.65:1)).toFixed(1),
           wi: +(wi * (state.env.override?Math.max(0.3,state.env.wind/28):1)).toFixed(1), lo
@@ -1145,80 +1315,144 @@
           return { c, so, wi, lo, net: +(so + wi - lo).toFixed(1), tot: Math.max(1, so + wi) };
         });
 
+        const peak = base24.reduce((best, cur) => (cur.so + cur.wi - cur.lo > best.so + best.wi - best.lo ? cur : best), base24[0]);
+        const peakSurplus = Math.round(peak.so + peak.wi - peak.lo);
+        const breakdownRows = [
+          state.signs.find(s => s.id === 'EV-NH275-01'),
+          state.signs.find(s => s.id === 'EV-NH275-04'),
+          state.signs.find(s => s.id === 'EV-SH17-12'),
+          state.signs.find(s => s.id === 'EV-NH766-07'),
+          state.signs.find(s => s.id === 'EV-NH275-06'),
+          state.signs.find(s => s.id === 'EV-SH17-11')
+        ].filter(Boolean);
+
         return `
           <div class="grid-4" style="margin-bottom:16px;">
-            <div class="card pad"><div class="section-label">Avg Solar PV / Pole</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#F59E0B;">${avgSolar.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-muted);">20W Mono-PERC array</div></div>
-            <div class="card pad"><div class="section-label">Avg Micro-VAWT / Pole</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#06B6D4;">${avgWind.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-muted);">Slipstream + natural wind</div></div>
-            <div class="card pad"><div class="section-label">Mean Monsoon Autonomy</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#10B981;">${avgAuto.toFixed(1)} d</div><div style="font-size:11px;color:var(--text-muted);">2S LiFePO4 76.8 Wh</div></div>
-            <div class="card pad"><div class="section-label">CO₂ Offset Saved</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:6px;color:#F97316;">${(state.kwh*0.82).toFixed(1)} kg</div><div style="font-size:11px;color:var(--text-muted);">${fmtINR(state.inr)} diesel avoided</div></div>
+            <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Solar PV Output</div><div class="mono" style="font-size:24px;font-weight:700;margin-top:6px;color:#805600;">${totalSolar.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">12× 20W Arrays · Peak 142W</div></div>
+            <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Micro-VAWT Wind</div><div class="mono" style="font-size:24px;font-weight:700;margin-top:6px;color:#0037B0;">${totalWind.toFixed(1)} W</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Ghat Gusts ${(state.env.wind*0.4).toFixed(1)} m/s</div></div>
+            <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Fleet Autonomy</div><div class="mono" style="font-size:24px;font-weight:700;margin-top:6px;color:#0F766E;">${avgAuto.toFixed(1)} Days</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">2S LiFePO4 Monsoon Avg</div></div>
+            <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Grid &amp; Diesel Saved</div><div class="mono" style="font-size:24px;font-weight:700;margin-top:6px;color:var(--text);">${state.kwh.toFixed(1)} kWh</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${fmtINR(state.inr)} diesel avoided</div></div>
+          </div>
+
+          <div class="st-energy-split">
+            <div class="card pad">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+                <div>
+                  <div style="font-size:18px;font-weight:700;font-family:'Outfit',sans-serif;">24-Hour Hybrid Generation vs. LED Load</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);">Combined fleet output (W) across NH-275, SH-17 Ghat, and NH-766</div>
+                </div>
+                <span class="mono" style="padding:4px 10px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">Peak Surplus: +${peakSurplus}W @ ${peak.h}</span>
+              </div>
+              <svg viewBox="0 0 560 212" style="width:100%;height:auto;background:var(--bg-inset);border:1px solid var(--border);border-radius:8px;">
+                ${[0,50,100,150].map(v=>`<line x1="38" x2="538" y1="${184-(v/160)*168}" y2="${184-(v/160)*168}" stroke="rgba(116,118,134,.22)" stroke-dasharray="3 3"/><text x="32" y="${187-(v/160)*168}" text-anchor="end" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${v}W</text>`).join('')}
+                <polyline points="${poly(base24,'so',160,500,168,38,16)}" fill="none" stroke="#805600" stroke-width="2.5"/>
+                <polyline points="${poly(base24,'wi',160,500,168,38,16)}" fill="none" stroke="#0037B0" stroke-width="2.5"/>
+                <polyline points="${poly(base24,'lo',160,500,168,38,16)}" fill="none" stroke="#0F766E" stroke-width="2.2"/>
+                ${base24.filter((_,i)=>i%3===0||i===base24.length-1).map((d)=>`<text x="${38+(base24.indexOf(d)/11)*500}" y="202" text-anchor="middle" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${d.h}</text>`).join('')}
+              </svg>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:11.5px;color:var(--text-muted);">
+                <span><strong style="color:#805600;">▬</strong> Solar PV (${totalSolar.toFixed(1)}W)</span>
+                <span><strong style="color:#0037B0;">▬</strong> Micro-VAWT Wind (${totalWind.toFixed(1)}W)</span>
+                <span><strong style="color:#0F766E;">▬</strong> Signboard LED Load</span>
+              </div>
+            </div>
+
+            <div class="card pad">
+              <div style="font-size:16px;font-weight:700;font-family:'Outfit',sans-serif;margin-bottom:10px;">Corridor Weather &amp; Visibility</div>
+              <div class="st-ghat-banner">
+                <img src="./assets/v2-ghat-fog.jpg" alt="SH-17 Madikeri Ghat Fog Corridor" />
+                <div class="st-ghat-overlay">SH-17 Madikeri Ghat · Fog Sensor Active</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="stat-mini">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">NH-275 Mysuru</strong><span class="mono" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:9999px;background:#CCFBF1;color:#134E4A;">Clear</span></div>
+                  <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">24°C · Wind 18 km/h · 620 Lux</div>
+                  <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Auto Eco dimming active (24% PWM)</div>
+                </div>
+                <div class="stat-mini st-fog-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">SH-17 Madikeri Ghat</strong><span class="mono" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:9999px;background:#B45309;color:#fff;">Dense Fog</span></div>
+                  <div class="mono" style="font-size:10.5px;margin-top:3px;">18°C · Visibility 42m · 18 Lux</div>
+                  <div style="font-size:11px;margin-top:2px;">Rain Sensitivity: High (92% LED Boost)</div>
+                </div>
+                <div class="stat-mini">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">NH-766 Bandipur</strong><span class="mono" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:9999px;background:var(--bg-inset-strong);color:var(--text-muted);">Light Rain</span></div>
+                  <div class="mono" style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">22°C · Gusts 31 km/h · 190 Lux</div>
+                  <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Micro-VAWT generating 24.8W peak</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="overflow:hidden;margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--border);">
+              <strong style="font-size:16px;font-family:'Outfit',sans-serif;">Pole Battery &amp; Generation Breakdown</strong>
+              <span class="mono" style="font-size:11px;color:var(--text-dim);">2S LiFePO4 Telemetry</span>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Pole ID</th><th>Corridor</th><th>Solar PV</th><th>Micro-VAWT</th><th>2S LiFePO4</th><th>Autonomy</th><th>Power Mode</th></tr></thead>
+              <tbody>${breakdownRows.map(s=>`
+                <tr data-inspect="${s.id}" style="${s.status==='low-battery'?'background:rgba(254,243,199,0.5);':''}">
+                  <td class="mono" style="font-weight:700;">${s.id}</td>
+                  <td>${s.corridor}</td>
+                  <td class="mono">${s.t.solar.toFixed(1)} W</td>
+                  <td class="mono">${s.t.wind.toFixed(1)} W</td>
+                  <td class="mono" style="color:${s.t.soc<20?'#B45309':'#0F766E'};font-weight:700;">${Math.round(s.t.soc)}% (${s.t.v.toFixed(2)}V)</td>
+                  <td class="mono">${s.t.autoD.toFixed(1)} d</td>
+                  <td><span class="mono" style="padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;background:${s.status==='low-battery'?'#B45309':s.status==='damaged'?'#FFDAD6':s.t.br>60?'var(--bg-inset-strong)':'#CCFBF1'};color:${s.status==='low-battery'?'#fff':s.status==='damaged'?'#93000A':s.t.br>60?'var(--text)':'#134E4A'};">${s.status==='low-battery'?`Eco ${s.c.lowBatt}%`:s.status==='damaged'?'Fault':s.t.br>60?`Fog Boost ${s.t.br}%`:'Normal'}</span></td>
+                </tr>`).join('')}</tbody>
+            </table></div>
           </div>
 
           <div class="grid-2" style="margin-bottom:16px;">
             <div class="card pad">
-              <div style="font-size:14px;font-weight:800;">24-Hour Hybrid Harvesting Profile</div>
-              <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Solar PV (amber) vs. Micro-VAWT Wind (cyan) vs. Load (dashed orange)</div>
-              <svg viewBox="0 0 560 212" style="width:100%;height:auto;">
-                ${[0,5,10,15,20].map(v=>`<line x1="34" x2="534" y1="${184-(v/20)*170}" y2="${184-(v/20)*170}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${187-(v/20)*170}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}W</text>`).join('')}
-                <polygon points="34,184 ${poly(base24,'so',20)} 534,184" fill="rgba(245,158,11,.22)"/>
-                <polyline points="${poly(base24,'so',20)}" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
-                <polygon points="34,184 ${poly(base24,'wi',20)} 534,184" fill="rgba(6,182,212,.2)"/>
-                <polyline points="${poly(base24,'wi',20)}" fill="none" stroke="#06B6D4" stroke-width="2.5"/>
-                <polyline points="${poly(base24,'lo',20)}" fill="none" stroke="#F97316" stroke-width="2" stroke-dasharray="5 4"/>
-                ${base24.map((d,i)=>`<text x="${34+(i/11)*500}" y="202" text-anchor="middle" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${d.h}:00</text>`).join('')}
-              </svg>
-            </div>
-
-            <div class="card pad">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <div><div style="font-size:14px;font-weight:800;">Live Rolling Power Stream</div><div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Fleet average updating every 2 seconds</div></div>
-                <span class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,.15);color:#10B981;">● LIVE</span>
+                <div><div style="font-size:14px;font-weight:700;">Live Rolling Power Stream</div><div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Fleet average updating every 2 seconds</div></div>
+                <span class="mono" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:9999px;background:#CCFBF1;color:#134E4A;">● LIVE</span>
               </div>
               <svg viewBox="0 0 560 212" style="width:100%;height:auto;">
-                ${[0,5,10,15,20].map(v=>`<line x1="34" x2="534" y1="${184-(v/maxStream)*170}" y2="${184-(v/maxStream)*170}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${187-(v/maxStream)*170}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}W</text>`).join('')}
-                <polyline points="${poly(streamPts,'solar',maxStream)}" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
-                <polyline points="${poly(streamPts,'wind',maxStream)}" fill="none" stroke="#06B6D4" stroke-width="2.5"/>
-                <polyline points="${poly(streamPts,'load',maxStream)}" fill="none" stroke="#F97316" stroke-width="2.2"/>
-                <text x="34" y="202" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${streamPts[0]?.label||''}</text>
-                <text x="534" y="202" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${streamPts[streamPts.length-1]?.label||''}</text>
-              </svg>
-            </div>
-          </div>
-
-          <div class="grid-bottom" style="margin-top:0;">
-            <div class="card pad">
-              <div style="font-size:14px;font-weight:800;">Estimated Monsoon Autonomy by Signboard (Days)</div>
-              <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">Emerald = Optimal • Amber = Low Battery • Crimson = Fault / Damaged</div>
-              <svg viewBox="0 0 900 210" style="width:100%;height:auto;">
-                ${[0,3,6,9].map(v=>`<line x1="34" x2="884" y1="${176-(v/10)*156}" y2="${176-(v/10)*156}" stroke="rgba(148,163,184,.16)" stroke-dasharray="3 3"/><text x="28" y="${179-(v/10)*156}" text-anchor="end" fill="#94A3B8" font-size="9" font-family="JetBrains Mono,monospace">${v}d</text>`).join('')}
-                ${state.signs.map((s,i)=>{
-                  const bw = 50; const x = 44 + i * 70;
-                  const bh = Math.min(156, (s.t.autoD / 10) * 156);
-                  const y = 176 - bh;
-                  const c = stColor(s.status);
-                  return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${c}" fill-opacity=".86"/><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" fill="${c}" font-size="10" font-family="JetBrains Mono,monospace" font-weight="700">${s.t.autoD}d</text><text x="${x+bw/2}" y="194" text-anchor="middle" fill="#94A3B8" font-size="8.5" font-family="JetBrains Mono,monospace">${s.id.replace('EV-','')}</text>`;
-                }).join('')}
+                ${[0,5,10,15,20].map(v=>`<line x1="34" x2="534" y1="${184-(v/maxStream)*170}" y2="${184-(v/maxStream)*170}" stroke="rgba(148,163,184,.2)" stroke-dasharray="3 3"/><text x="28" y="${187-(v/maxStream)*170}" text-anchor="end" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${v}W</text>`).join('')}
+                <polyline points="${poly(streamPts,'solar',maxStream)}" fill="none" stroke="#805600" stroke-width="2.5"/>
+                <polyline points="${poly(streamPts,'wind',maxStream)}" fill="none" stroke="#0037B0" stroke-width="2.5"/>
+                <polyline points="${poly(streamPts,'load',maxStream)}" fill="none" stroke="#0F766E" stroke-width="2.2"/>
+                <text x="34" y="202" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${streamPts[0]?.label||''}</text>
+                <text x="534" y="202" text-anchor="end" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${streamPts[streamPts.length-1]?.label||''}</text>
               </svg>
             </div>
             <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
               <div>
-                <div style="font-size:14px;font-weight:800;">Corridor Harvest Balance</div>
+                <div style="font-size:14px;font-weight:700;">Corridor Harvest Balance</div>
                 <div style="font-size:11px;color:var(--text-muted);">Live Solar + Wind generation vs. LED load</div>
               </div>
               ${corBal.map(r=>`
                 <div class="stat-mini">
                   <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
                     <span>${r.c}</span>
-                    <span class="mono" style="color:${r.net>=0?'#10B981':'#F59E0B'};">${r.net>=0?'+':''}${r.net}W</span>
+                    <span class="mono" style="color:${r.net>=0?'#0F766E':'#B45309'};">${r.net>=0?'+':''}${r.net}W</span>
                   </div>
                   <div class="mono" style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:4px;">
                     <span>Solar ${r.so}W</span><span>Wind ${r.wi}W</span><span>Load ${r.lo}W</span>
                   </div>
-                  <div style="height:7px;border-radius:99px;background:var(--border);overflow:hidden;display:flex;margin-top:6px;">
-                    <div style="background:#F59E0B;width:${Math.min(100,(r.so/r.tot)*100).toFixed(0)}%;"></div>
-                    <div style="background:#06B6D4;width:${Math.min(100,(r.wi/r.tot)*100).toFixed(0)}%;"></div>
+                  <div style="height:7px;border-radius:9999px;background:var(--border);overflow:hidden;display:flex;margin-top:6px;">
+                    <div style="background:#805600;width:${Math.min(100,(r.so/r.tot)*100).toFixed(0)}%;"></div>
+                    <div style="background:#0037B0;width:${Math.min(100,(r.wi/r.tot)*100).toFixed(0)}%;"></div>
                   </div>
                 </div>`).join('')}
             </div>
+          </div>
+
+          <div class="card pad">
+            <div style="font-size:14px;font-weight:700;">Estimated Monsoon Autonomy by Signboard (Days)</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">Teal = Optimal • Amber = Low Battery • Crimson = Fault / Damaged</div>
+            <svg viewBox="0 0 900 210" style="width:100%;height:auto;">
+              ${[0,3,6,9].map(v=>`<line x1="34" x2="884" y1="${176-(v/10)*156}" y2="${176-(v/10)*156}" stroke="rgba(148,163,184,.2)" stroke-dasharray="3 3"/><text x="28" y="${179-(v/10)*156}" text-anchor="end" fill="#747686" font-size="9" font-family="Reddit Mono,monospace">${v}d</text>`).join('')}
+              ${state.signs.map((s,i)=>{
+                const bw = 50; const x = 44 + i * 70;
+                const bh = Math.min(156, (s.t.autoD / 10) * 156);
+                const y = 176 - bh;
+                const c = stColor(s.status);
+                return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${c}" fill-opacity=".86"/><text x="${x+bw/2}" y="${y-5}" text-anchor="middle" fill="${c}" font-size="10" font-family="Reddit Mono,monospace" font-weight="700">${s.t.autoD}d</text><text x="${x+bw/2}" y="194" text-anchor="middle" fill="#747686" font-size="8.5" font-family="Reddit Mono,monospace">${s.id.replace('EV-','')}</text>`;
+              }).join('')}
+            </svg>
           </div>`;
       }
 
@@ -1505,6 +1739,18 @@
         ws.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { ui.statusFilter = b.dataset.sf; render(); });
         ws.querySelectorAll('[data-bv]').forEach(b => b.onclick = () => { ui.boardView = b.dataset.bv; render(); });
         ws.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => { ui.triageView = b.dataset.tv; render(); });
+        ws.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { ui.triageFilter = b.dataset.tf; render(); });
+        ws.querySelectorAll('[data-tsel]').forEach(b => b.onclick = () => { ui.triageSelectedId = b.dataset.tsel; render(); });
+        ws.querySelectorAll('[data-dispatch-patrol]').forEach(b => b.onclick = () => {
+          const signId = b.dataset.dispatchPatrol;
+          if (window.EV_ENT && window.EV_ENT.dispatchPatrol) {
+            const techSel = ws.querySelector('[data-tech]');
+            window.EV_ENT.dispatchPatrol(signId, techSel ? techSel.value : 'Highway Patrol + Crane Unit');
+          } else {
+            const inc = state.incidents.find(i => i.signId === signId && i.stage < 5);
+            if (inc && inc.stage < 4) { inc.stage += 1; saveState(); toast('Patrol Dispatched', `${signId} → Stage ${inc.stage}`, 'success'); render(); }
+          }
+        });
 
         const simImp = document.getElementById('simImpactBtn');
         if (simImp) simImp.onclick = () => simulateImpact(document.getElementById('impactTarget').value);
@@ -1772,7 +2018,7 @@
         saveState,
         render: () => render(),
         toast, addLog, stColor, stLabel,
-        setTab: (tab) => { ui.tab = tab; render(); },
+        setTab: (tab) => { ui.tab = tab; render(); const ws = document.getElementById('workspace'); if (ws) ws.scrollTop = 0; },
         inspectSign: (id) => { ui.selectedId = id; ui.draft = null; renderDrawer(); },
         setMode: (id, mode) => {
           setSignMode(id, mode);
@@ -1836,6 +2082,6 @@
       render();
     })();
   </script>
-  <script src="./enterprise-suite.js"></script>
+  <script src="./enterprise-suite.js?v=20261231"></script>
 </body>
 </html>
