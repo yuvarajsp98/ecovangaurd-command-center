@@ -1890,7 +1890,7 @@
       </section>
 
       <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;padding:12px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-dim);">
-        <span>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
+        <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./assets/ecovanguard-icon.png?v=20261231b" alt="EcoVanguard" style="width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;border:1px solid var(--border);"/>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
         <span class="mono">ESP32-WROOM · LoRa/LTE Mesh · 2S LiFePO4</span>
       </footer>`;
   }
