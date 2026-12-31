@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&family=Reddit+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./enterprise-suite.css?v=20261231" />
+  <link rel="stylesheet" href="./enterprise-suite.css?v=20261231c" />
   <style>
     :root {
       --bg-canvas: #FAF8FF;
@@ -815,26 +815,53 @@
         });
       }
 
+      function isCrewRole() {
+        return !!(window.EV_ENT && window.EV_ENT.getRole && window.EV_ENT.getRole() === 'crew');
+      }
+      const CREW_TABS = ['home', 'crew', 'signboards', 'gmaps'];
+
       function renderNavAndHeader() {
+        const crewMode = isCrewRole();
         const total = state.signs.length;
         const healthy = state.signs.filter(s => s.status === 'healthy').length;
         const lowBatt = state.signs.filter(s => s.status === 'low-battery').length;
         const damaged = state.signs.filter(s => s.status === 'damaged').length;
         const openFaults = state.incidents.filter(i => i.stage < 5).length;
 
-        const resourceIds = ['guide', 'videos', 'home'];
-        const primaryNav = NAV_ITEMS.filter(i => !resourceIds.includes(i.id));
-        const resourceNav = resourceIds.map(id => NAV_ITEMS.find(i => i.id === id)).filter(Boolean);
+        // Always keep Home strictly at the VERY TOP; remove scattered guide/videos sidebar clutter
+        const hiddenSidebarIds = ['guide', 'videos'];
+        const visibleNav = NAV_ITEMS.filter(item => {
+          if (hiddenSidebarIds.includes(item.id)) return false;
+          if (crewMode && !CREW_TABS.includes(item.id)) return false;
+          return true;
+        });
+        const homeItem = visibleNav.find(i => i.id === 'home');
+        const otherNav = visibleNav.filter(i => i.id !== 'home');
+        const orderedNav = homeItem ? [homeItem, ...otherNav] : otherNav;
+
+        const navLabelFor = item => {
+          if (item.id === 'home') return 'Home';
+          if (item.id === 'crew') return crewMode ? 'My Jobs & AI Proof' : 'Crew & Schedules';
+          if (item.id === 'signboards' && crewMode) return 'Signboards (Read-Only)';
+          return item.label;
+        };
         const navBtnHtml = item => `
-          <button class="nav-btn ${ui.tab===item.id?'active':''}" data-nav="${item.id}" title="${item.label}">
+          <button class="nav-btn ${ui.tab===item.id?'active':''}" data-nav="${item.id}" title="${navLabelFor(item)}">
             ${item.icon}
-            <span class="hide-collapsed">${item.label}</span>
-            ${item.id==='triage' && (damaged+lowBatt>0) ? `<span class="nav-badge mono">${damaged+lowBatt}</span>`:''}
+            <span class="hide-collapsed">${navLabelFor(item)}</span>
+            ${!crewMode && item.id==='triage' && (damaged+lowBatt>0) ? `<span class="nav-badge mono">${damaged+lowBatt}</span>`:''}
+            ${crewMode && item.id==='crew' && openFaults>0 ? `<span class="nav-badge mono" style="background:#0F766E;">${openFaults}</span>`:''}
           </button>`;
+
         document.getElementById('navList').innerHTML =
-          primaryNav.map(navBtnHtml).join('') +
-          (resourceNav.length ? `<div class="nav-divider">Resources</div>` + resourceNav.map(navBtnHtml).join('') : '');
+          orderedNav.map(navBtnHtml).join('') +
+          (crewMode ? `<div class="nav-divider hide-collapsed" style="color:#0F766E;">Crew Access Only</div><div class="hide-collapsed" style="padding:4px 10px 8px;font-size:10.5px;color:var(--text-dim);line-height:1.4;">Limited field view. Dispatch, exports, webhooks &amp; remote ESP32 controls require Manager access.</div>` : '');
+
         document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+          if (isCrewRole() && !CREW_TABS.includes(b.dataset.nav)) {
+            toast('Manager Access Required', 'Crew Portal is limited to assigned jobs, directions, and photo proof.', 'warning');
+            return;
+          }
           ui.tab = b.dataset.nav;
           closeMobileMenu();
           render();
@@ -853,13 +880,23 @@
           }
         }
         if (qrWrap) {
-          qrWrap.innerHTML = ui.tab === 'triage'
-            ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`
-            : ui.tab === 'analytics'
-            ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button>`
-            : `<button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`;
-          qrWrap.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { ui.tab = b.dataset.qr; render(); });
+          if (crewMode) {
+            qrWrap.innerHTML = `<button class="st-quick-route" data-qr="home">⌂ Home</button><button class="st-quick-route" style="border-color:#0F766E;color:#0F766E;" data-qr="crew">🛠 My Jobs</button>`;
+          } else {
+            qrWrap.innerHTML = ui.tab === 'triage'
+              ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`
+              : ui.tab === 'analytics'
+              ? `<button class="st-quick-route" data-qr="overview">▦ Fleet Map</button><button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button>`
+              : `<button class="st-quick-route err" data-qr="triage">▲ Triage (${openFaults})</button><button class="st-quick-route warn" data-qr="analytics">⚡ Energy</button>`;
+          }
+          qrWrap.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { ui.tab = b.dataset.qr; render(); const ws = document.getElementById('workspace'); if (ws) ws.scrollTop = 0; });
         }
+
+        // Hide manager-only Reset Demo & KPI strip elements appropriately
+        const resetBtn = document.getElementById('resetBtn');
+        if (resetBtn) resetBtn.style.display = crewMode ? 'none' : 'inline-flex';
+        const kpiRow = document.getElementById('kpiRow');
+        if (kpiRow) kpiRow.style.display = crewMode ? 'none' : 'flex';
 
         document.getElementById('corridorPills').innerHTML = CORRIDORS.map(c =>
           `<button class="pill-btn ${ui.corridor===c?'active':''}" data-cor="${c}">${c}</button>`).join('');
@@ -875,7 +912,7 @@
           <div class="kpi-pill orange"><span class="kpi-label">Diesel Cost Saved:</span><span class="kpi-val mono">${fmtINR(state.inr)}</span></div>
         `;
 
-        document.getElementById('floatSimWrap').style.display = ui.tab === 'simulator' ? 'none' : 'block';
+        document.getElementById('floatSimWrap').style.display = (isCrewRole() || ui.tab === 'simulator' || ui.tab === 'home') ? 'none' : 'block';
         document.getElementById('floatSimDot').style.display = state.env.override ? 'inline-block' : 'none';
       }
 
@@ -1086,7 +1123,7 @@
         }
 
         return toolbar + `<div class="card" style="overflow:hidden;"><div class="table-wrap"><table>
-          <thead><tr><th>Pole ID / Location</th><th>Corridor</th><th>Status</th><th>Battery</th><th>Solar / Wind</th><th>Output / LED</th><th>Radar / Rain</th><th>Tilt</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Pole ID / Location</th><th>Corridor</th><th>Status</th><th>Battery</th><th>Solar / Wind</th><th>Output / LED</th><th>Radar / Rain</th><th>Tilt</th><th>${isCrewRole()?'Access':'Actions'}</th></tr></thead>
           <tbody>${list.map(s=>`
             <tr data-inspect="${s.id}">
               <td><div class="mono" style="font-weight:800;">${s.id}</div><div style="font-size:10.5px;color:var(--text-muted);">${s.name}</div></td>
@@ -1097,7 +1134,9 @@
               <td class="mono"><span style="color:#F97316;font-weight:700;">${s.t.br}%</span><div style="font-size:10px;color:${s.ledFault?'#EF4444':'var(--text-dim)'};">${s.t.ma} mA</div></td>
               <td class="mono">${s.t.cars} cars<div style="font-size:10px;color:#38BDF8;">Rain ${s.t.rain}%</div></td>
               <td class="mono" style="font-weight:700;color:${Math.abs(s.t.tilt)>15?'#EF4444':'var(--text)'};">${s.t.tilt.toFixed(1)}°</td>
-              <td><button class="act-chip orange" data-quick="${s.id}:force-100">100%</button> <button class="act-chip red" data-quick="${s.id}:strobe">Strobe</button></td>
+              <td>${isCrewRole()
+                ? `<span class="mono" style="font-size:10px;color:#0F766E;font-weight:700;">Read-Only</span>`
+                : `<button class="act-chip orange" data-quick="${s.id}:force-100">100%</button> <button class="act-chip red" data-quick="${s.id}:strobe">Strobe</button>`}</td>
             </tr>`).join('')}</tbody></table></div></div>`;
       }
 
@@ -1503,6 +1542,9 @@
         if (!ui.draft || ui.draft.id !== s.id) ui.draft = { id: s.id, ...s.c };
         const d = ui.draft;
 
+        const crewMode = isCrewRole();
+        const mapsDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.gps[0]},${s.gps[1]}`;
+
         panel.innerHTML = `
           <div class="drawer-head">
             <div>
@@ -1520,6 +1562,16 @@
             ${renderTwinHTML(s, false)}
             ${renderEnergyFlowSVG(s)}
 
+            ${crewMode ? `
+              <div class="stat-mini" style="border-left:3px solid #0F766E;padding:12px;font-size:12px;line-height:1.45;">
+                <strong style="color:#0F766E;">🛠 Crew Portal Read-Only Telemetry</strong>
+                <div style="color:var(--text-muted);margin-top:3px;">Remote strobe overrides, ESP32 reboot, parameter sliders, and impact simulations are restricted to the <strong>Manager Portal</strong>.</div>
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <a href="${mapsDirUrl}" target="_blank" rel="noopener" class="act-chip emerald" style="text-decoration:none;">📍 Google Maps Directions</a>
+                  <button id="crewGoJobsBtn" class="act-chip orange">📸 Submit Photo Proof</button>
+                </div>
+              </div>
+            ` : `
             <div>
               <div style="display:flex;justify-content:space-between;margin-bottom:7px;">
                 <span class="section-label">Instant Remote Controls</span>
@@ -1534,6 +1586,7 @@
                 <button class="ctrl-btn" id="drawerCarBtn">🚗 Test Radar Car</button>
               </div>
             </div>
+            `}
 
             <div>
               <div class="section-label" style="margin-bottom:7px;">Live Sensor Telemetry (2s Refresh)</div>
@@ -1549,6 +1602,7 @@
               </div>
             </div>
 
+            ${crewMode ? '' : `
             <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <span class="section-label">Remote Parameter Editor</span>
@@ -1567,32 +1621,38 @@
               <button id="pushCfgBtn" class="push-btn">⇪ Push Config to ESP32</button>
             </div>
             ${s.status!=='damaged'?`<button id="drawerImpactBtn" class="act-chip red" style="width:100%;justify-content:center;padding:10px;">💥 Simulate Pole Impact / Damage on ${s.id}</button>`:''}
+            `}
           </div>`;
 
         document.getElementById('closeDrawerBtn').onclick = () => { ui.selectedId = null; renderDrawer(); };
-        panel.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setSignMode(s.id, b.dataset.mode));
-        document.getElementById('drawerCarBtn').onclick = () => triggerVehicle(s.id);
-        const bindSlider = (id, key, lbl, unit) => {
-          const el = document.getElementById(id);
-          el.oninput = () => { ui.draft[key] = Number(el.value); document.getElementById(lbl).textContent = el.value + unit; };
-        };
-        bindSlider('inEco','eco','lblEco','%');
-        bindSlider('inBoost','boost','lblBoost','%');
-        bindSlider('inHold','holdSec','lblHold','s');
-        bindSlider('inLow','lowBatt','lblLow','%');
-        panel.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => {
-          ui.draft.rainSens = b.dataset.rs;
-          panel.querySelectorAll('[data-rs]').forEach(btn => btn.classList.toggle('active-orange', btn.dataset.rs === ui.draft.rainSens));
-        });
-        document.getElementById('pushCfgBtn').onclick = () => {
-          s.c = { ...s.c, eco: ui.draft.eco, boost: ui.draft.boost, holdSec: ui.draft.holdSec, lowBatt: ui.draft.lowBatt, rainSens: ui.draft.rainSens, rev: s.c.rev + 1 };
-          addLog(s.id, `Pushed Config rev.${s.c.rev} (Eco ${s.c.eco}%, Boost ${s.c.boost}%, Hold ${s.c.holdSec}s)`, 'ACK');
-          saveState();
-          toast(`Config Pushed to ${s.id}`, 'ESP32 ACK received via LoRa/LTE mesh.', 'success');
-          render();
-        };
-        const imp = document.getElementById('drawerImpactBtn');
-        if (imp) imp.onclick = () => simulateImpact(s.id);
+        const crewJobsBtn = document.getElementById('crewGoJobsBtn');
+        if (crewJobsBtn) crewJobsBtn.onclick = () => { ui.selectedId = null; renderDrawer(); ui.tab = 'crew'; render(); };
+        if (!crewMode) {
+          panel.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setSignMode(s.id, b.dataset.mode));
+          const carBtn = document.getElementById('drawerCarBtn'); if (carBtn) carBtn.onclick = () => triggerVehicle(s.id);
+          const bindSlider = (id, key, lbl, unit) => {
+            const el = document.getElementById(id);
+            if (el) el.oninput = () => { ui.draft[key] = Number(el.value); document.getElementById(lbl).textContent = el.value + unit; };
+          };
+          bindSlider('inEco','eco','lblEco','%');
+          bindSlider('inBoost','boost','lblBoost','%');
+          bindSlider('inHold','holdSec','lblHold','s');
+          bindSlider('inLow','lowBatt','lblLow','%');
+          panel.querySelectorAll('[data-rs]').forEach(b => b.onclick = () => {
+            ui.draft.rainSens = b.dataset.rs;
+            panel.querySelectorAll('[data-rs]').forEach(btn => btn.classList.toggle('active-orange', btn.dataset.rs === ui.draft.rainSens));
+          });
+          const pushBtn = document.getElementById('pushCfgBtn');
+          if (pushBtn) pushBtn.onclick = () => {
+            s.c = { ...s.c, eco: ui.draft.eco, boost: ui.draft.boost, holdSec: ui.draft.holdSec, lowBatt: ui.draft.lowBatt, rainSens: ui.draft.rainSens, rev: s.c.rev + 1 };
+            addLog(s.id, `Pushed Config rev.${s.c.rev} (Eco ${s.c.eco}%, Boost ${s.c.boost}%, Hold ${s.c.holdSec}s)`, 'ACK');
+            saveState();
+            toast(`Config Pushed to ${s.id}`, 'ESP32 ACK received via LoRa/LTE mesh.', 'success');
+            render();
+          };
+          const imp = document.getElementById('drawerImpactBtn');
+          if (imp) imp.onclick = () => simulateImpact(s.id);
+        }
       }
 
       function setSignMode(id, mode) {
@@ -2022,7 +2082,16 @@
         saveState,
         render: () => render(),
         toast, addLog, stColor, stLabel,
-        setTab: (tab) => { ui.tab = tab; render(); const ws = document.getElementById('workspace'); if (ws) ws.scrollTop = 0; },
+        setTab: (tab) => {
+          if (isCrewRole() && !CREW_TABS.includes(tab)) {
+            toast('Manager Access Required', 'Crew Portal is limited to assigned jobs, directions, and photo proof.', 'warning');
+            tab = 'crew';
+          }
+          ui.tab = tab;
+          render();
+          const ws = document.getElementById('workspace');
+          if (ws) ws.scrollTop = 0;
+        },
         inspectSign: (id) => { ui.selectedId = id; ui.draft = null; renderDrawer(); },
         setMode: (id, mode) => {
           setSignMode(id, mode);
@@ -2086,6 +2155,6 @@
       render();
     })();
   </script>
-  <script src="./enterprise-suite.js?v=20261231b"></script>
+  <script src="./enterprise-suite.js?v=20261231c"></script>
 </body>
 </html>
