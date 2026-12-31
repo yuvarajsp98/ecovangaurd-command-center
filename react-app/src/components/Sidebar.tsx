@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Cpu,
   Map,
-  Radio,
   Signpost,
   Sliders,
   X,
@@ -46,9 +45,9 @@ export function Sidebar({
       {/* Brand header */}
       <div className="flex h-16 items-center justify-between border-b border-slate-200 dark:border-[#1F2937] px-3.5">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 shadow-glow-orange">
-            <Radio className="h-5 w-5 text-white" />
-            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#090D16] bg-emerald-400" />
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-white/20 bg-white p-0.5">
+            <img src="./assets/ecovanguard-icon.png" alt="EcoVanguard Logo" className="h-full w-full object-contain" />
+            <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#090D16] bg-emerald-400" />
           </div>
           {!isCompact && (
             <div className="min-w-0 leading-tight">
