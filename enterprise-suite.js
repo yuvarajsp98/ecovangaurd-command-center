@@ -235,16 +235,28 @@
   }
 
   function updateHeaderWidgets() {
+    const isCrew = ent.role === 'crew';
     const rb = document.getElementById('entRoleBtn');
     if (rb) {
       rb.className = `ent-role-btn ${ent.role}`;
-      rb.innerHTML = ent.role === 'manager' ? '👑 Manager' : '🛠 Crew Portal';
+      rb.innerHTML = isCrew ? '🛠 Crew Access (Limited)' : '👑 Manager Portal';
     }
+    const bell = document.getElementById('entBellBtn');
+    if (bell) bell.style.display = isCrew ? 'none' : 'inline-flex';
+    const aiFab = document.getElementById('entAiFab');
+    if (aiFab) {
+      const uiTab = window.EV.getUI ? window.EV.getUI().tab : '';
+      aiFab.style.display = (isCrew || uiTab === 'home') ? 'none' : 'inline-flex';
+    }
+    const chat = document.getElementById('entChatPanel');
+    if (chat && isCrew) { runtime.chatOpen = false; chat.classList.remove('open'); }
+    const pop = document.getElementById('entNotifPop');
+    if (pop && isCrew) { runtime.notifOpen = false; pop.classList.remove('open'); }
     const badge = document.getElementById('entBellBadge');
     if (badge) {
       const unread = ent.alerts.filter(a => !a.read).length;
       badge.textContent = unread;
-      badge.style.display = unread > 0 ? 'flex' : 'none';
+      badge.style.display = (!isCrew && unread > 0) ? 'flex' : 'none';
     }
   }
 
@@ -278,7 +290,57 @@
     document.getElementById('entGoWh').onclick = () => { runtime.notifOpen = false; renderNotifPop(); window.EV.setTab('webhooks'); };
   }
 
-  // ===== 1. CREW / MAINTENANCE PORTAL + MANAGER DISPATCH + AI PHOTO VERIFY =====
+  function renderCrewGuideVideoCard() {
+    return `
+      <section class="st-vid-card" style="margin-bottom:14px;border-color:#0F766E;">
+        <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,1fr);gap:0;align-items:stretch;" class="st-single-vid-grid">
+          <canvas id="vidCrewCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+          <div class="st-vid-controls" style="justify-content:center;border-top:none;border-left:1px solid var(--border);padding:16px;">
+            <span class="mono" style="font-size:10px;font-weight:700;color:#0F766E;letter-spacing:.08em;">CREW PORTAL ONLY · 20s GUIDE VIDEO</span>
+            <strong style="font-size:17px;font-family:'Outfit',sans-serif;color:#0F766E;margin-top:2px;">🛠 Crew Portal Walkthrough</strong>
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">Learn how to view your assigned jobs, open GPS directions, frame a live signboard photo, and pass AI verification to reconnect poles automatically.</div>
+            <div class="st-vid-bar"><div id="vidCrewBar" class="st-vid-fill" style="background:#0F766E;"></div></div>
+            <div class="st-vid-scenes" id="vidCrewScenes">
+              <button class="st-vid-chip crew active" data-crew-sc="0">1. Assigned Jobs</button>
+              <button class="st-vid-chip crew" data-crew-sc="1">2. GPS Directions</button>
+              <button class="st-vid-chip crew" data-crew-sc="2">3. Live Camera</button>
+              <button class="st-vid-chip crew" data-crew-sc="3">4. AI Verify</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button class="btn-emerald" style="padding:7px 14px;font-size:11.5px;background:#0F766E;" id="vidCrewPlay">⏸ Pause</button>
+              <button class="btn-outline" style="padding:7px 11px;font-size:11px;" id="vidCrewDl">⬇ .webm</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function renderManagerGuideVideoCard() {
+    return `
+      <section class="st-vid-card" id="mgrGuideVideoCard" style="margin-top:16px;border-color:#0037B0;">
+        <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(240px,1fr);gap:0;align-items:stretch;" class="st-single-vid-grid">
+          <canvas id="vidMgrCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
+          <div class="st-vid-controls" style="justify-content:center;border-top:none;border-left:1px solid var(--border);padding:16px;">
+            <span class="mono" style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.08em;">MANAGER PORTAL ONLY · 20s GUIDE VIDEO</span>
+            <strong style="font-size:17px;font-family:'Outfit',sans-serif;color:var(--primary);margin-top:2px;">👑 Manager View Walkthrough</strong>
+            <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">Step-by-step guide to monitoring all 3 corridors, separating Vehicle Hits vs. Pole Tilts, dispatching Patrol + Crane, and pushing ESP32 configs or exports.</div>
+            <div class="st-vid-bar"><div id="vidMgrBar" class="st-vid-fill" style="background:#0037B0;"></div></div>
+            <div class="st-vid-scenes" id="vidMgrScenes">
+              <button class="st-vid-chip active" data-mgr-sc="0">1. Corridor Map</button>
+              <button class="st-vid-chip" data-mgr-sc="1">2. Hit vs. Tilt</button>
+              <button class="st-vid-chip" data-mgr-sc="2">3. Patrol Dispatch</button>
+              <button class="st-vid-chip" data-mgr-sc="3">4. ESP32 &amp; Reports</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button class="st-btn-royal" style="padding:7px 14px;font-size:11.5px;" id="vidMgrPlay">⏸ Pause</button>
+              <button class="btn-outline" style="padding:7px 11px;font-size:11px;" id="vidMgrDl">⬇ .webm</button>
+            </div>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  // ===== 1. STRICTLY SEPARATED MANAGER DISPATCH vs. CREW PORTAL =====
   function renderCrewPortal() {
     const st = window.EV.getState();
     const isMgr = ent.role === 'manager';
@@ -291,56 +353,154 @@
       ? openInc.map(i => `<option value="${i.id}|${i.signId}" ${runtime.pendingVerifyIncId===i.id?'selected':''}>${i.id} — ${i.signId} (${i.faultType})</option>`).join('')
       : `<option value="">No open incidents</option>`;
 
-    return `
-      <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-        <div>
-          <div style="font-size:16px;font-weight:800;">${isMgr ? '👑 Manager Control & Scheduled Maintenance' : '🛠 Field Crew / Maintenance Portal'}</div>
-          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
-            ${isMgr ? 'Schedule timely preventive maintenance, dispatch emergency help, and monitor AI-verified photo closures.' : 'View assigned repairs, open Google Maps navigation, upload repair photo proof for AI verification & auto-reconnect.'}
+    // --- MANAGER VIEW: dispatch, backup help, preventive maintenance schedules ONLY ---
+    if (isMgr) {
+      return `
+        <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:16px;font-weight:800;">👑 Manager Crew Dispatch &amp; Maintenance Schedules</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Assign field units, send emergency backup help, and schedule timely preventive maintenance. <em>(Field camera &amp; crew guide video live exclusively inside the Crew Portal.)</em></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="mono" style="font-size:10.5px;padding:4px 10px;border-radius:9999px;background:var(--primary-soft);color:var(--primary);font-weight:700;">MANAGER ONLY</span>
+            <button id="entSwitchRoleBtn" class="btn-outline" style="border-color:#0F766E;color:#0F766E;">Switch to Crew Portal →</button>
           </div>
         </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+            <span class="section-label">Open Field Repairs &amp; Backup Dispatch (${openInc.length})</span>
+            ${openInc.length === 0 ? `<div class="stat-mini" style="text-align:center;color:#0F766E;font-weight:700;padding:24px;">All signboards healthy — no active field dispatches!</div>` :
+              openInc.map(inc => {
+                const sg = st.signs.find(x => x.id === inc.signId);
+                const mapsUrl = sg ? `https://www.google.com/maps/dir/?api=1&destination=${sg.gps[0]},${sg.gps[1]}` : '#';
+                return `
+                  <div class="stat-mini" style="border-left:3px solid ${inc.severity==='critical'?'#BA1A1A':'#B45309'};">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <strong class="mono" style="color:var(--primary);">${inc.signId} • ${inc.id}</strong>
+                      <span class="mono" style="font-size:10px;color:var(--text-muted);">Stage ${inc.stage}/5</span>
+                    </div>
+                    <div style="font-size:12px;font-weight:700;margin-top:2px;">${inc.faultType} — ${inc.signName}</div>
+                    <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${inc.reading} • Assigned: ${inc.tech}</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                      <button class="act-chip red" data-send-help="${inc.signId}">🚑 Send Emergency Backup</button>
+                      <a href="${mapsUrl}" target="_blank" rel="noopener" class="act-chip emerald" style="text-decoration:none;">📍 View GPS Location</a>
+                    </div>
+                  </div>`;
+              }).join('')}
+          </div>
+
+          <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
+            <span class="section-label">Verification Queue Status (Crew Submissions)</span>
+            <div class="stat-mini" style="font-size:12px;color:var(--text-muted);line-height:1.5;">
+              Field technicians upload repair photo proofs strictly from the <strong>Crew Portal</strong>. Once the AI verification gate confirms an upright EcoVanguard signboard, the ticket closes automatically and sends a root-cause alert to your bell &amp; configured webhooks.
+            </div>
+            ${ent.alerts.slice(0, 4).map(a => `
+              <div class="stat-mini" style="border-left:3px solid ${a.severity==='resolved'?'#0F766E':a.severity==='warning'?'#B45309':'#BA1A1A'};">
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <strong class="mono">${a.signId}</strong>
+                  <span class="mono" style="color:var(--text-dim);">${a.ts}</span>
+                </div>
+                <div style="font-size:11.5px;margin-top:2px;">${a.cause}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card pad">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <span class="section-label">📅 Timely / Preventive Maintenance Schedules (Manager Control)</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:12px;">
+            <select id="mntSign" class="ent-input mono">${signOpts}</select>
+            <input id="mntTitle" class="ent-input" placeholder="Task (e.g. Clean solar panel)" />
+            <select id="mntTech" class="ent-input">${techOpts}</select>
+            <input id="mntDue" type="date" class="ent-input" value="2026-12-30" />
+            <select id="mntCad" class="ent-input"><option>Once</option><option>Weekly</option><option>Monthly</option><option>Pre-Monsoon</option></select>
+            <button id="mntAddBtn" class="btn-primary" style="justify-content:center;">+ Schedule Maintenance</button>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>Pole</th><th>Maintenance Task</th><th>Assigned Unit</th><th>Due Date</th><th>Cadence</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>${ent.schedules.map(m => `
+              <tr>
+                <td class="mono">${m.id}</td>
+                <td class="mono" style="font-weight:700;color:var(--primary);">${m.signId}</td>
+              <td>${m.title}</td>
+              <td>${m.tech}</td>
+              <td class="mono">${m.due}</td>
+              <td>${m.cadence}</td>
+              <td><span class="status-badge ${m.status==='completed'?'st-healthy':'st-low-battery'}">${m.status}</span></td>
+              <td>${m.status!=='completed'?`<button class="act-chip emerald" data-mnt-done="${m.id}">✓ Done</button>`:'—'}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>
+        </div>
+
+        ${ent.verifications.length > 0 ? `
+          <div class="card pad" style="margin-top:14px;">
+            <span class="section-label">Recent AI Verification Audit Log</span>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px;">
+              ${ent.verifications.slice(0,6).map(v => `
+                <div class="stat-mini" style="border-left:3px solid ${v.verdict==='PASS'?'#0F766E':'#BA1A1A'};">
+                  <div style="display:flex;justify-content:space-between;"><strong class="mono">${v.signId}</strong><span class="mono" style="color:${v.verdict==='PASS'?'#0F766E':'#BA1A1A'};font-weight:800;">${v.verdict} ${v.confidence}%</span></div>
+                  <div style="font-size:11px;margin-top:4px;">${v.summary}</div>
+                  <div class="mono" style="font-size:9.5px;color:var(--text-dim);margin-top:4px;">${v.model} • ${v.ts}</div>
+                </div>`).join('')}
+            </div>
+          </div>` : ''}`;
+    }
+
+    // --- CREW PORTAL ONLY: limited field view + Crew Guide Video + Live Camera + AI Proof ---
+    const mySchedules = ent.schedules.filter(m => m.tech === ent.crewUnit);
+    return `
+      <div class="card pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;border-left:4px solid #0F766E;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:16px;font-family:'Outfit',sans-serif;color:#0F766E;">🛠 Field Crew / Maintenance Portal</strong>
+            <span class="mono" style="font-size:10px;padding:2px 8px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-weight:700;">LIMITED FIELD ACCESS</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">View your assigned repairs, navigate via Google Maps, capture repair photos, and verify with AI. Manager controls (dispatch, exports, webhooks, ESP32 settings) are restricted.</div>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          ${!isMgr ? `<select id="entCrewUnit" class="icon-btn mono">${techOpts}</select>` : ''}
-          <button id="entSwitchRoleBtn" class="btn-primary">${isMgr ? 'Switch to Crew View' : 'Switch to Manager View'}</button>
+          <select id="entCrewUnit" class="icon-btn mono">${techOpts}</select>
+          <button id="entSwitchRoleBtn" class="btn-outline" style="border-color:var(--primary);color:var(--primary);">Switch to Manager →</button>
         </div>
       </div>
+
+      ${renderCrewGuideVideoCard()}
 
       <div class="grid-2" style="margin-bottom:14px;">
         <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="section-label">${isMgr ? 'Open Repairs & Field Dispatch' : `Assigned Jobs (${myJobs.length})`}</span>
-            ${!isMgr ? `<button id="entReqHelpBtn" class="act-chip red">🆘 Request Maintenance Help</button>` : ''}
+            <span class="section-label">My Assigned Jobs (${myJobs.length})</span>
+            <button id="entReqHelpBtn" class="act-chip red">🆘 Request Help</button>
           </div>
-          ${myJobs.length === 0 ? `<div class="stat-mini" style="text-align:center;color:#10B981;font-weight:700;padding:24px;">All assigned repairs verified & online!</div>` :
+          ${myJobs.length === 0 ? `<div class="stat-mini" style="text-align:center;color:#0F766E;font-weight:700;padding:24px;">All assigned repairs verified &amp; online!</div>` :
             myJobs.map(inc => {
               const sg = st.signs.find(x => x.id === inc.signId);
               const mapsUrl = sg ? `https://www.google.com/maps/dir/?api=1&destination=${sg.gps[0]},${sg.gps[1]}` : '#';
               return `
-                <div class="stat-mini" style="border-left:3px solid ${inc.severity==='critical'?'#EF4444':'#F59E0B'};">
+                <div class="stat-mini" style="border-left:3px solid ${inc.severity==='critical'?'#BA1A1A':'#B45309'};">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <strong class="mono" style="color:#F97316;">${inc.signId} • ${inc.id}</strong>
+                    <strong class="mono" style="color:#0F766E;">${inc.signId} • ${inc.id}</strong>
                     <span class="mono" style="font-size:10px;color:var(--text-muted);">Stage ${inc.stage}/5</span>
                   </div>
                   <div style="font-size:12px;font-weight:700;margin-top:2px;">${inc.faultType} — ${inc.signName}</div>
                   <div class="mono" style="font-size:10px;color:var(--text-muted);margin-top:2px;">${inc.reading} • ${inc.tech}</div>
                   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
                     <a href="${mapsUrl}" target="_blank" rel="noopener" class="act-chip emerald" style="text-decoration:none;">📍 Google Maps Directions</a>
-                    <button class="act-chip orange" data-pick-verify="${inc.id}|${inc.signId}">📸 Upload Proof</button>
-                    ${isMgr ? `<button class="act-chip red" data-send-help="${inc.signId}">🚑 Send Help</button>` : ''}
+                    <button class="act-chip orange" data-pick-verify="${inc.id}|${inc.signId}">📸 Select for Proof</button>
                   </div>
                 </div>`;
             }).join('')}
         </div>
 
-        <!-- AI Photo Proof Verification Panel -->
         <div class="card pad" style="display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="section-label">📸 Photo Proof + AI Verification (Strict Gate)</span>
-            <span class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#10B981':'#F59E0B'};font-weight:700;">${ent.geminiApiKey?'GEMINI 2.0 VISION LIVE':'STRICT LOCAL PIXEL CHECK'}</span>
+            <span class="section-label">📸 Photo Proof + AI Verification</span>
+            <span class="mono" style="font-size:9.5px;color:${ent.geminiApiKey?'#0F766E':'#B45309'};font-weight:700;">${ent.geminiApiKey?'GEMINI 2.0 VISION LIVE':'STRICT LOCAL CHECK'}</span>
           </div>
           <select id="entVerifyTarget" class="ent-input mono">${incOpts}</select>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button id="entOpenCamBtn" class="btn-primary" style="background:linear-gradient(90deg,#06B6D4,#0891B2);">📷 Capture Live Photo</button>
+            <button id="entOpenCamBtn" class="btn-emerald" style="background:#0F766E;padding:8px 13px;font-size:12px;">📷 Capture Live Photo</button>
             <input id="entPhotoInput" type="file" accept="image/*" capture="environment" class="ent-input" style="flex:1;min-width:165px;" />
             <button id="entSamplePhotoBtn" class="btn-outline">Load Sample</button>
           </div>
@@ -349,14 +509,14 @@
               <img src="${runtime.uploadedPhotoUrl}" alt="Field Proof Preview" style="width:100%;max-height:195px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:block;"/>
               <button id="entClearPhotoBtn" class="act-chip red" style="position:absolute;top:8px;right:8px;padding:3px 8px;background:rgba(9,13,22,.85);">✕ Clear</button>
             </div>` : `
-            <div style="border:1px dashed var(--border);border-radius:10px;padding:24px;text-align:center;font-size:11.5px;color:var(--text-muted);">
-              Click <strong>📷 Capture Live Photo</strong> (webcam / phone camera) or upload a clear photo of the repaired EcoVanguard signboard. Unrelated photos will be rejected.
+            <div style="border:1px dashed var(--border);border-radius:10px;padding:22px;text-align:center;font-size:11.5px;color:var(--text-muted);">
+              Click <strong>📷 Capture Live Photo</strong> or upload a clear photo of the repaired EcoVanguard signboard. Unrelated photos will be rejected.
             </div>`}
-          <button id="entRunAiVerify" class="push-btn" ${openInc.length===0?'disabled':''}>✨ Verify Photo with AI & Auto-Restore Signboard</button>
+          <button id="entRunAiVerify" class="btn-emerald" style="width:100%;padding:11px;font-size:13px;background:#0F766E;" ${openInc.length===0?'disabled':''}>✨ Verify Photo with AI &amp; Reconnect Pole</button>
           ${runtime.lastVerifyReport ? `
             <div class="ent-verify-report ${runtime.lastVerifyReport.verdict === 'PASS' ? 'pass' : 'reject'}">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-                <strong class="mono" style="color:${runtime.lastVerifyReport.verdict === 'PASS' ? '#10B981' : '#EF4444'};">
+                <strong class="mono" style="color:${runtime.lastVerifyReport.verdict === 'PASS' ? '#0F766E' : '#BA1A1A'};">
                   ${runtime.lastVerifyReport.verdict === 'PASS' ? '✓ VERIFIED PASS' : '✗ REJECTED — UNRELATED / INVALID PHOTO'}
                 </strong>
                 <span class="mono" style="font-size:10px;font-weight:700;">${runtime.lastVerifyReport.confidence}% • ${runtime.lastVerifyReport.model}</span>
@@ -365,56 +525,31 @@
               ${(runtime.lastVerifyReport.checks || []).map(ch => `
                 <div class="ent-check-row">
                   <span>${ch.pass ? '✅' : '❌'} ${ch.label}</span>
-                  <span style="color:${ch.pass ? '#10B981' : '#F87171'};font-weight:700;">${ch.detail}</span>
+                  <span style="color:${ch.pass ? '#0F766E' : '#BA1A1A'};font-weight:700;">${ch.detail}</span>
                 </div>`).join('')}
             </div>` : ''}
-          <div style="font-size:10.5px;color:var(--text-muted);">Only verified signboard photos close the ticket &amp; reconnect online. For object-level AI accuracy, add a free Gemini API key under <strong>Alerts &amp; Webhooks</strong>.</div>
         </div>
       </div>
 
-      <!-- Manager Scheduled Maintenance -->
       <div class="card pad">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-          <span class="section-label">📅 Timely / Preventive Maintenance Schedules</span>
-          <span class="mono" style="font-size:10px;color:var(--text-muted);">${isMgr ? 'Manager can create & dispatch' : 'Read-only crew schedule'}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+          <span class="section-label">📅 My Scheduled Preventive Maintenance (${mySchedules.length})</span>
+          <span class="mono" style="font-size:10px;color:var(--text-dim);">Read-only schedule assigned by Manager</span>
         </div>
-        ${isMgr ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:12px;">
-            <select id="mntSign" class="ent-input mono">${signOpts}</select>
-            <input id="mntTitle" class="ent-input" placeholder="Task (e.g. Clean solar panel)" />
-            <select id="mntTech" class="ent-input">${techOpts}</select>
-            <input id="mntDue" type="date" class="ent-input" value="2026-12-30" />
-            <select id="mntCad" class="ent-input"><option>Once</option><option>Weekly</option><option>Monthly</option><option>Pre-Monsoon</option></select>
-            <button id="mntAddBtn" class="btn-primary" style="justify-content:center;">+ Schedule Maintenance</button>
-          </div>` : ''}
+        ${mySchedules.length === 0 ? `<div style="font-size:12px;color:var(--text-muted);padding:12px;">No preventive maintenance tasks currently assigned to ${ent.crewUnit}.</div>` : `
         <div class="table-wrap"><table>
-          <thead><tr><th>ID</th><th>Pole</th><th>Maintenance Task</th><th>Assigned Unit</th><th>Due Date</th><th>Cadence</th><th>Status</th><th>Action</th></tr></thead>
-          <tbody>${ent.schedules.map(m => `
+          <thead><tr><th>ID</th><th>Pole</th><th>Task</th><th>Due Date</th><th>Cadence</th><th>Status</th></tr></thead>
+          <tbody>${mySchedules.map(m => `
             <tr>
               <td class="mono">${m.id}</td>
-              <td class="mono" style="font-weight:700;color:#F97316;">${m.signId}</td>
+              <td class="mono" style="font-weight:700;color:#0F766E;">${m.signId}</td>
               <td>${m.title}</td>
-              <td>${m.tech}</td>
               <td class="mono">${m.due}</td>
               <td>${m.cadence}</td>
               <td><span class="status-badge ${m.status==='completed'?'st-healthy':'st-low-battery'}">${m.status}</span></td>
-              <td>${m.status!=='completed'?`<button class="act-chip emerald" data-mnt-done="${m.id}">✓ Done</button>`:'—'}</td>
             </tr>`).join('')}</tbody>
-        </table></div>
-      </div>
-
-      ${ent.verifications.length > 0 ? `
-        <div class="card pad" style="margin-top:14px;">
-          <span class="section-label">Recent AI Verification Audit Log</span>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:10px;">
-            ${ent.verifications.slice(0,6).map(v => `
-              <div class="stat-mini" style="border-left:3px solid ${v.verdict==='PASS'?'#10B981':'#EF4444'};">
-                <div style="display:flex;justify-content:space-between;"><strong class="mono">${v.signId}</strong><span class="mono" style="color:${v.verdict==='PASS'?'#10B981':'#EF4444'};font-weight:800;">${v.verdict} ${v.confidence}%</span></div>
-                <div style="font-size:11px;margin-top:4px;">${v.summary}</div>
-                <div class="mono" style="font-size:9.5px;color:var(--text-dim);margin-top:4px;">${v.model} • ${v.ts}</div>
-              </div>`).join('')}
-          </div>
-        </div>` : ''}`;
+        </table></div>`}
+      </div>`;
   }
 
   // ===== REAL LIVE CAMERA CAPTURE MODAL (WebRTC getUserMedia) =====
@@ -1524,31 +1659,35 @@
 
     const slot = document.getElementById('entHitBannerSlot');
     if (slot) {
-      const dispatched = ent.dispatchedHits || {};
-      const undispatchedHits = hits.filter(h => !dispatched[h.id]);
-      if (undispatchedHits.length === 0) {
+      if (ent.role === 'crew') {
         slot.innerHTML = '';
       } else {
-        const s = undispatchedHits[0];
-        const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, jerkDegS: 140, knockdownDeg: s.t.tilt, ts: new Date().toLocaleTimeString('en-IN') };
-        slot.innerHTML = `
-          <div class="ent-hit-banner">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-              <span style="font-size:15px;">🚨</span>
-              <strong>CRITICAL: HIT / ACCIDENT — ${s.id} (${s.name})</strong>
-              <span class="ent-hit-chip">Peak: ${Number(m.peakG).toFixed(1)}g</span>
-              <span class="ent-hit-chip">Knockdown: ${Math.abs(s.t.tilt).toFixed(1)}°</span>
-              <span class="ent-hit-chip">Jerk: ${m.jerkDegS || 168}°/s</span>
-              <span class="ent-hit-chip">Strobe: 250ms ON</span>
-              <span class="ent-hit-chip">${m.ts}</span>
-            </div>
-            <div style="display:flex;gap:7px;align-items:center;">
-              <button class="btn-outline" id="entBannerPatrol" style="background:#BA1A1A;color:#fff;border:none;font-weight:800;">🚓 Dispatch Patrol + Crane</button>
-              <button class="btn-outline" id="entBannerInspect" style="background:var(--bg-surface);color:var(--text);border-color:var(--border-strong);font-weight:700;">Inspect</button>
-            </div>
-          </div>`;
-        document.getElementById('entBannerInspect').onclick = () => window.EV.inspectSign(s.id);
-        document.getElementById('entBannerPatrol').onclick = () => dispatchPatrolForSign(s.id, 'Highway Patrol + Crane Unit');
+        const dispatched = ent.dispatchedHits || {};
+        const undispatchedHits = hits.filter(h => !dispatched[h.id]);
+        if (undispatchedHits.length === 0) {
+          slot.innerHTML = '';
+        } else {
+          const s = undispatchedHits[0];
+          const m = (ent.structuralMeta || {})[s.id] || { peakG: s.t.g, jerkDegS: 140, knockdownDeg: s.t.tilt, ts: new Date().toLocaleTimeString('en-IN') };
+          slot.innerHTML = `
+            <div class="ent-hit-banner">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                <span style="font-size:15px;">🚨</span>
+                <strong>CRITICAL: HIT / ACCIDENT — ${s.id} (${s.name})</strong>
+                <span class="ent-hit-chip">Peak: ${Number(m.peakG).toFixed(1)}g</span>
+                <span class="ent-hit-chip">Knockdown: ${Math.abs(s.t.tilt).toFixed(1)}°</span>
+                <span class="ent-hit-chip">Jerk: ${m.jerkDegS || 168}°/s</span>
+                <span class="ent-hit-chip">Strobe: 250ms ON</span>
+                <span class="ent-hit-chip">${m.ts}</span>
+              </div>
+              <div style="display:flex;gap:7px;align-items:center;">
+                <button class="btn-outline" id="entBannerPatrol" style="background:#BA1A1A;color:#fff;border:none;font-weight:800;">🚓 Dispatch Patrol + Crane</button>
+                <button class="btn-outline" id="entBannerInspect" style="background:var(--bg-surface);color:var(--text);border-color:var(--border-strong);font-weight:700;">Inspect</button>
+              </div>
+            </div>`;
+          document.getElementById('entBannerInspect').onclick = () => window.EV.inspectSign(s.id);
+          document.getElementById('entBannerPatrol').onclick = () => dispatchPatrolForSign(s.id, 'Highway Patrol + Crane Unit');
+        }
       }
     }
 
@@ -1682,54 +1821,46 @@
     const healthy = st.signs.filter(s => s.status === 'healthy').length;
     const damaged = st.signs.filter(s => s.status === 'damaged').length;
     const low = st.signs.filter(s => s.status === 'low-battery').length;
-    const activeFaults = st.incidents.filter(i => i.stage < 5).length;
     const sol = st.signs.reduce((a, s) => a + s.t.solar, 0);
     const wind = st.signs.reduce((a, s) => a + s.t.wind, 0);
     const avgAuto = (st.signs.reduce((a, s) => a + s.t.autoD, 0) / st.signs.length).toFixed(1);
+    const chId = runtime.guideChapter || 1;
+    const ch = GUIDE_CHAPTERS.find(c => c.id === chId) || GUIDE_CHAPTERS[0];
+    const next = GUIDE_CHAPTERS.find(c => c.id === ch.id + 1);
     return `
-      <nav class="st-home-topnav" aria-label="EcoVanguard sections">
-        <div class="st-home-navlinks">
-          <button class="st-home-navlink active" data-go-tab="home">Home</button>
-          <button class="st-home-navlink" data-go-tab="guide">App Guide</button>
-          <button class="st-home-navlink" data-go-tab="signboards">Live Fleet</button>
-          <button class="st-home-navlink" data-go-tab="triage">Fault Triage <span class="st-nav-dot-err mono">${activeFaults}</span></button>
-          <button class="st-home-navlink" data-go-tab="analytics">Energy &amp; Weather</button>
-          <button class="st-home-navlink" id="homeJumpVidTop">▶ Guide Videos</button>
+      <!-- Clean Centered Brand Hero: Logo + Underwritten Tagline + 3-Line About + Role Portal Entry -->
+      <section class="st-home-brand-hero">
+        <div class="st-brand-logo-wrap">
+          <img src="./assets/ecovanguard-logo.jpg?v=20261231c" alt="EcoVanguard Logo" class="st-home-logo-full" />
         </div>
-        <button class="st-btn-royal" data-go-tab="overview">Open Command Center →</button>
-      </nav>
+        <p class="st-home-tagline">Autonomous solar &amp; micro-wind highway signage with instant accident triage</p>
 
-      <section class="st-home-hero">
-        <div>
-          <span class="st-eyebrow"><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span>12 Smart Poles · 3 Corridors · 100% Off-Grid</span>
-          <h1 class="st-hero-title">Autonomous highway signage &amp; instant accident triage</h1>
-          <p class="st-hero-sub">EcoVanguard monitors off-grid solar and micro-wind LED signboards across NH-275, SH-17 Ghat, and NH-766. Operators detect vehicle knockdowns in milliseconds, trigger hazard strobes, and dispatch patrol crews from one unified console.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:20px;">
-            <button class="st-btn-royal" data-go-tab="overview">▦ Launch Command Center</button>
-            <button class="btn-outline" style="padding:9px 15px;font-size:13px;" data-go-tab="guide">📖 Read Operator Guide</button>
-            <button class="btn-outline" style="padding:9px 15px;font-size:13px;border-color:#0F766E;color:#0F766E;" id="homeJumpVidHero">▶ Watch Guide Videos</button>
-          </div>
-          <div class="st-quick-access">
-            <span class="st-qa-label">QUICK ACCESS:</span>
-            <button class="st-qa-pill" data-go-tab="overview">🗺 Corridor Map</button>
-            <button class="st-qa-pill err" data-go-tab="triage">▲ Fault Triage (${activeFaults})</button>
-            <button class="st-qa-pill warn" data-go-tab="analytics">☀ Energy &amp; Weather</button>
-            <button class="st-qa-pill ok" data-go-tab="guide">📖 App Guide</button>
-          </div>
+        <div class="st-home-about-box">
+          <div class="mono" style="font-size:10px;font-weight:700;color:var(--primary);letter-spacing:.1em;margin-bottom:5px;">ABOUT ECOVANGUARD</div>
+          <p style="font-size:14px;line-height:1.6;color:var(--text-muted);max-width:700px;margin:0 auto;">
+            EcoVanguard is an off-grid IoT command center monitoring hybrid solar and micro-wind LED road signboards along Karnataka's NH-275, SH-17 Ghat, and NH-766 corridors. It detects vehicle knockdowns in milliseconds using MPU6050 sensors, triggers 250ms warning strobes, and connects managers with field crews through strict AI photo-verified repairs.
+          </p>
         </div>
-        <div class="st-hero-media">
-          <div class="st-hero-img-wrap">
-            <img src="./assets/hero-signboard.jpg" alt="EcoVanguard Smart Highway Signboard" />
-            <span class="st-hero-badge"><span style="width:7px;height:7px;border-radius:99px;background:#0037B0;"></span>EV-SH17-08 · 18 Lux Fog Boost</span>
-          </div>
-          <div class="st-hero-stats">
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">GRID SAVED</div><div class="mono" style="font-size:15px;font-weight:700;color:var(--primary);">${st.kwh.toFixed(1)} kWh</div></div>
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MONSOON AUTONOMY</div><div class="mono" style="font-size:15px;font-weight:700;">${avgAuto} Days</div></div>
-            <div><div class="mono" style="font-size:9.5px;color:var(--text-dim);">MESH LATENCY</div><div class="mono" style="font-size:15px;font-weight:700;color:#0F766E;">2.0s Live</div></div>
-          </div>
+
+        <div class="st-portal-choice">
+          <button class="st-portal-card mgr" id="homeEnterManager">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;color:var(--primary);">👑 Manager Portal</strong>
+              <span class="mono" style="font-size:10px;padding:2px 8px;border-radius:9999px;background:var(--primary-soft);color:var(--primary);font-weight:700;">FULL ACCESS</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">Corridor map, remote ESP32 controls, Hit vs. Tilt triage, exports, webhooks, SQL &amp; <strong>Manager Guide Video</strong>.</div>
+          </button>
+          <button class="st-portal-card crew" id="homeEnterCrew">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;color:#0F766E;">🛠 Crew Portal</strong>
+              <span class="mono" style="font-size:10px;padding:2px 8px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-weight:700;">LIMITED ACCESS</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">Assigned jobs only, Google Maps directions, live camera capture, AI photo verification &amp; <strong>Crew Guide Video</strong>.</div>
+          </button>
         </div>
       </section>
 
+      <!-- Project Fleet Snapshot -->
       <div class="grid-4" style="margin-bottom:18px;">
         <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Deployed Fleet</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;margin-top:4px;">12 Poles</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">ESP32-WROOM · 2S LiFePO4</div></div>
         <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Healthy &amp; Online</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;color:#0F766E;margin-top:4px;">${healthy} / 12</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${damaged} damaged · ${low} low battery</div></div>
@@ -1737,161 +1868,94 @@
         <div class="card pad"><div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">Diesel Cost Avoided</div><div style="font-size:26px;font-weight:700;font-family:'Outfit',sans-serif;color:var(--primary);margin-top:4px;">₹${Math.round(st.inr).toLocaleString('en-IN')}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Across 3 highway corridors</div></div>
       </div>
 
-      <!-- Two Distinct Animated Walkthrough Videos (Placed High for Immediate Visibility) -->
-      <section id="walkthroughVideos" class="card pad" style="margin-bottom:18px;padding:20px;border-color:var(--primary);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <div>
-            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">ANIMATED INTERACTIVE APP GUIDES · 2 ROLE VIDEOS</div>
-            <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;">Interactive Animated App Walkthroughs</h2>
-            <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Separate 20-second animated guides tailored to the <strong>Manager Command Center</strong> and the <strong>Field Crew / Maintenance Portal</strong>.</p>
-          </div>
-          <span style="padding:4px 10px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">Auto-Playing · Exportable .webm</span>
-        </div>
-
-        <div class="st-vid-grid" style="margin-top:0;">
-          <div class="st-vid-card">
-            <canvas id="vidMgrCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
-            <div class="st-vid-controls">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div>
-                  <strong style="font-size:14px;color:var(--primary);">👑 Manager View Walkthrough</strong>
-                  <div style="font-size:11px;color:var(--text-muted);">Monitor corridors · Hit vs. Tilt triage · Dispatch Patrol + Crane · Exports</div>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <button class="st-btn-royal" style="padding:6px 12px;font-size:11.5px;" id="vidMgrPlay">⏸ Pause</button>
-                  <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidMgrDl">⬇ .webm</button>
-                </div>
-              </div>
-              <div class="st-vid-bar"><div id="vidMgrBar" class="st-vid-fill" style="background:#0037B0;"></div></div>
-              <div class="st-vid-scenes" id="vidMgrScenes">
-                <button class="st-vid-chip active" data-mgr-sc="0">1. Corridor Map</button>
-                <button class="st-vid-chip" data-mgr-sc="1">2. Hit vs. Tilt</button>
-                <button class="st-vid-chip" data-mgr-sc="2">3. Patrol Dispatch</button>
-                <button class="st-vid-chip" data-mgr-sc="3">4. ESP32 &amp; Reports</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="st-vid-card">
-            <canvas id="vidCrewCanvas" class="st-vid-canvas" width="640" height="360"></canvas>
-            <div class="st-vid-controls">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div>
-                  <strong style="font-size:14px;color:#0F766E;">🛠 Crew Portal Walkthrough</strong>
-                  <div style="font-size:11px;color:var(--text-muted);">Assigned jobs · Google Maps · Live camera · AI photo auto-reconnect</div>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <button class="btn-emerald" style="padding:6px 12px;font-size:11.5px;background:#0F766E;" id="vidCrewPlay">⏸ Pause</button>
-                  <button class="btn-outline" style="padding:6px 10px;font-size:11px;" id="vidCrewDl">⬇ .webm</button>
-                </div>
-              </div>
-              <div class="st-vid-bar"><div id="vidCrewBar" class="st-vid-fill" style="background:#0F766E;"></div></div>
-              <div class="st-vid-scenes" id="vidCrewScenes">
-                <button class="st-vid-chip crew active" data-crew-sc="0">1. Assigned Jobs</button>
-                <button class="st-vid-chip crew" data-crew-sc="1">2. GPS Directions</button>
-                <button class="st-vid-chip crew" data-crew-sc="2">3. Live Camera</button>
-                <button class="st-vid-chip crew" data-crew-sc="3">4. AI Verify &amp; Restore</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <!-- Project Details Inside Home -->
       <div class="st-ops-band">
         <div>
-          <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;">Built for real-world highway operations</h2>
-          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Every module in the command center maps directly to field telemetry, fault triage, and crew dispatch.</p>
+          <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;">Project Overview &amp; Architecture</h2>
+          <p style="font-size:13px;color:var(--text-muted);margin-top:2px;">Zero-grid highway safety engineered for Indian expressways and monsoon fog zones.</p>
         </div>
-        <button class="btn-outline" style="color:var(--primary);border:none;background:transparent;font-weight:700;" data-go-tab="guide">View full operator walkthrough →</button>
+        <span style="padding:4px 12px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · Zero Trenching</span>
       </div>
 
       <div class="st-bento-grid">
         <div class="card pad">
           <strong style="font-size:15px;">Three Monitored Highway Corridors</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Interactive digital map coverage from Bengaluru to Mysuru, Madikeri Ghat fog zones, and the Bandipur wildlife corridor. Click any pole pin to inspect live voltage, tilt angle, and LED current.</p>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 12px;">Live coverage across Bengaluru–Mysuru expressway, Madikeri Ghat fog hairpins, and Bandipur wildlife corridor.</p>
           <div class="energy-grid-3" style="margin-top:0;">
-            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-275</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">6 poles · Bengaluru–Mysuru</div></div>
-            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">SH-17 Ghat</strong><span style="width:7px;height:7px;border-radius:99px;background:#B45309;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Madikeri Fog Zone</div></div>
-            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-766</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Bandipur Corridor</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-275</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">6 poles · Mysuru</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">SH-17 Ghat</strong><span style="width:7px;height:7px;border-radius:99px;background:#B45309;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Fog Zone</div></div>
+            <div class="stat-mini"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12px;">NH-766</strong><span style="width:7px;height:7px;border-radius:99px;background:#0F766E;"></span></div><div style="font-size:10px;color:var(--text-dim);margin-top:2px;">3 poles · Bandipur</div></div>
           </div>
         </div>
         <div class="card pad">
           <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:15px;">Hit vs. Tilt IMU Triage</strong><span class="ent-badge-hit" style="animation:none;background:#FFDAD6;color:#93000A;border-color:#FCA5A5;">4.6g Peak</span></div>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">On-pole 3-axis accelerometers separate harmless monsoon wind sway from real vehicle impacts, automatically flashing 250ms hazard strobes to warn oncoming traffic.</p>
-          <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:10px;"><span>Knockdown: 64.0°</span><span>Jerk: 168°/s</span><span style="color:#BA1A1A;font-weight:700;">Strobe: 250ms ON</span></div>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 12px;">MPU6050 3-axis accelerometer (native ESP-IDF, GPIO 21/22, ±16g, 50 Hz) separates vehicle hits from gradual wind lean.</p>
+          <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:8px;"><span>Hit: &gt;2.5g / 35°</span><span>Tilt: 12°–35°</span><span style="color:#BA1A1A;font-weight:700;">Strobe: 250ms</span></div>
         </div>
         <div class="card pad">
           <strong style="font-size:15px;">Dual Solar &amp; Micro-Wind</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Each pole pairs 20W solar PV with a vertical-axis micro-wind turbine and 2S LiFePO4 storage—staying operational through multi-day Western Ghats monsoon fog.</p>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 12px;">20W Mono-PERC Solar PV paired with a vertical-axis Micro-VAWT turbine and 2S LiFePO4 (76.8 Wh) battery pack.</p>
           <span style="display:inline-flex;padding:3px 10px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · ${avgAuto}d Monsoon Avg</span>
         </div>
         <div class="card pad">
-          <strong style="font-size:15px;">5-Stage Patrol &amp; Crane Dispatch</strong>
-          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 14px;">Faults move through a structured 5-stage triage pipeline—from automated LoRa/LTE alert ingestion to crew assignment, field photo proof, and remote config push.</p>
-          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:10px;font-weight:700;">
-            <div class="stat-mini" style="text-align:center;padding:6px;">1. Alert</div>
-            <div class="stat-mini" style="text-align:center;padding:6px;background:#0037B0;color:#fff;border-color:#0037B0;">2. Triage</div>
-            <div class="stat-mini" style="text-align:center;padding:6px;">3. Assign</div>
-            <div class="stat-mini" style="text-align:center;padding:6px;">4. Repair</div>
-            <div class="stat-mini" style="text-align:center;padding:6px;">5. Verify</div>
+          <strong style="font-size:15px;">Role-Separated Guide Videos</strong>
+          <p style="font-size:12.5px;color:var(--text-muted);margin:6px 0 12px;">Each portal carries its own dedicated animated walkthrough video—never mixed together:</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn-outline" style="border-color:var(--primary);color:var(--primary);" id="homeVidLinkMgr">👑 Manager Video (in Manager Portal)</button>
+            <button class="btn-outline" style="border-color:#0F766E;color:#0F766E;" id="homeVidLinkCrew">🛠 Crew Video (in Crew Portal)</button>
           </div>
         </div>
       </div>
 
-      <!-- About EcoVanguard Details Section -->
-      <section class="card pad" style="margin-top:20px;padding:24px;" id="aboutEco">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px;">
+      <!-- Complete Interactive 5-Chapter App Guide Embedded Inside Home -->
+      <section id="homeAppGuide" style="margin-top:24px;">
+        <div class="st-guide-hero">
           <div>
-            <div class="mono" style="font-size:10.5px;font-weight:700;color:var(--primary);letter-spacing:.08em;">ABOUT ECOVANGUARD</div>
-            <h2 style="font-size:22px;font-weight:700;letter-spacing:-.02em;margin-top:2px;">Zero-grid highway safety engineered for Indian monsoons</h2>
-            <p style="font-size:13px;color:var(--text-muted);margin-top:4px;max-width:720px;line-height:1.55;">
-              EcoVanguard replaces diesel-backed and unlit highway curve signage with autonomous, hybrid-powered smart poles. Built specifically for high-speed expressways like <strong>NH-275 (Bengaluru–Mysuru)</strong>, fog-heavy <strong>SH-17 Ghat</strong> hairpins, and wildlife corridors on <strong>NH-766</strong>, each pole senses approaching vehicles, intensifies illumination in monsoon fog, detects vehicle knockdowns in real time, and guides field crews through AI-verified repairs.
-            </p>
+            <span class="st-eyebrow" style="color:var(--primary);"><span style="width:7px;height:7px;border-radius:99px;background:#0037B0;"></span>APP GUIDE · 5 CHAPTERS</span>
+            <h2 style="font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:8px;">EcoVanguard Operator Handbook</h2>
+            <p style="font-size:13px;color:var(--text-muted);margin-top:3px;">Hardware architecture, corridor map controls, Hit vs. Tilt thresholds, strobe overrides, and patrol dispatch.</p>
           </div>
-          <span style="padding:5px 12px;border-radius:9999px;background:#CCFBF1;color:#134E4A;font-size:11px;font-weight:700;">100% Off-Grid · Zero Trenching</span>
+          <span class="mono" style="padding:5px 12px;border-radius:9999px;background:var(--bg-surface);border:1px solid var(--border);font-size:11px;font-weight:600;">2.0s Mesh · 3.5g IMU</span>
         </div>
-
-        <div class="grid-4" style="margin-top:12px;">
-          <div class="stat-mini" style="padding:14px;">
-            <strong style="font-size:12.5px;color:var(--primary);">⚡ Hybrid Powertrain</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">20W Mono-PERC Solar PV + vertical-axis Micro-VAWT turbine harvesting highway slipstream wind &amp; overnight ghat gusts into a 2S LiFePO4 (76.8 Wh) pack.</div>
+        <div class="st-guide-shell">
+          <div class="card pad" style="display:flex;flex-direction:column;gap:4px;">
+            <div class="section-label" style="margin-bottom:6px;padding-left:6px;">Guide Chapters</div>
+            ${GUIDE_CHAPTERS.map(c => `<button class="st-chapter-btn ${c.id===ch.id?'active':''}" data-ch="${c.id}"><span>${c.title}</span><span>›</span></button>`).join('')}
           </div>
-          <div class="stat-mini" style="padding:14px;">
-            <strong style="font-size:12.5px;color:#0F766E;">🧠 ESP32 &amp; Sensor Stack</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Native ESP-IDF firmware reading MPU6050 3-axis IMU (I2C GPIO 21/22, ±16g, 50 Hz), RCWL-0516 Doppler radar, YL-83 rain/fog probe, and lux sensor.</div>
+          <div class="card pad" style="padding:22px;">
+            <h3 style="font-size:21px;font-weight:700;letter-spacing:-.02em;">${ch.title}</h3>
+            <p style="font-size:13px;color:var(--text-muted);margin-top:4px;">${ch.subtitle}</p>
+            <div style="display:grid;grid-template-columns:${ch.hasImg?'minmax(0,1fr) minmax(0,1fr)':'1fr'};gap:16px;margin-top:16px;align-items:center;">
+              ${ch.hasImg ? `<img src="./assets/guide-pole.jpg" alt="Smart Pole Hardware" style="width:100%;border-radius:10px;border:1px solid var(--border);display:block;"/>` : ''}
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                ${ch.cards.map(([t,d])=>`<div class="stat-mini" style="padding:12px;"><strong style="font-size:13px;">${t}</strong><div style="font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.45;">${d}</div></div>`).join('')}
+              </div>
+            </div>
+            ${ch.id === 1 ? `
+            <div class="st-packet-flow">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="mono" style="font-size:10.5px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;">LIVE PACKET FLOW</span>
+                <span class="mono" style="font-size:11px;font-weight:700;color:#0F766E;">2.0s Heartbeat</span>
+              </div>
+              <div class="st-packet-row">
+                <div class="st-packet-node">ESP32 Pole</div>
+                <div class="st-packet-line"></div>
+                <div class="st-packet-node" style="border-color:var(--primary);color:var(--primary);">LoRa / LTE</div>
+                <div class="st-packet-line teal"></div>
+                <div class="st-packet-node cobalt">Console</div>
+              </div>
+            </div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);margin-top:16px;padding-top:12px;flex-wrap:wrap;gap:10px;">
+              <span style="font-size:12px;color:var(--text-muted);">${next ? `Next: ${next.title}` : 'End of handbook.'}</span>
+              ${next ? `<button class="st-btn-royal" data-ch="${next.id}">Next: ${next.title.replace(/^\d+\.\s*/, '')} →</button>` : `<button class="st-btn-royal" id="guideDoneMgr">Open Manager Portal →</button>`}
+            </div>
           </div>
-          <div class="stat-mini" style="padding:14px;">
-            <strong style="font-size:12.5px;color:#BA1A1A;">🚨 Dual Impact Safety</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Separates violent vehicle knockdowns (&gt;2.5g / &gt;35° → 250ms orange strobe &amp; Patrol + Crane) from gradual pole tilt (12°–35° → leveling crew).</div>
-          </div>
-          <div class="stat-mini" style="padding:14px;">
-            <strong style="font-size:12.5px;color:#805600;">🤖 Dual-Role AI Operations</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px;line-height:1.5;">Dedicated Manager Console and Field Crew Portal with live camera capture, strict AI photo verification, webhooks, CSV/PDF reports &amp; SQL analytics.</div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;">
-          <div><strong style="color:var(--text);">Primary Corridors:</strong> <span style="color:var(--text-muted);">NH-275 Mysuru · SH-17 Ghat · NH-766 Bandipur</span></div>
-          <div><strong style="color:var(--text);">Regional Units:</strong> <span style="color:var(--text-muted);">Mysuru, Ramanagara, Madikeri, Nanjangud</span></div>
-          <div><strong style="color:var(--text);">Connectivity:</strong> <span style="color:var(--text-muted);">LoRa/LTE Mesh · 2-second heartbeat</span></div>
-        </div>
-      </section>
-
-      <!-- Bottom Photo-Tinted CTA & Clean Footer -->
-      <section class="st-cta-band">
-        <div>
-          <strong style="font-size:19px;font-family:'Outfit',sans-serif;letter-spacing:-.02em;">New to the EcoVanguard console?</strong>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:3px;">Start with the interactive App Guide to learn pole states, IMU thresholds, and strobe overrides before taking live shifts.</div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <button class="btn-outline" style="padding:9px 15px;font-size:12.5px;background:var(--bg-surface);" data-go-tab="guide">Explore App Guide</button>
-          <button class="st-btn-royal" data-go-tab="overview">Open Command Center</button>
         </div>
       </section>
 
-      <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;padding:12px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-dim);">
-        <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./assets/ecovanguard-icon.png?v=20261231b" alt="EcoVanguard" style="width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;border:1px solid var(--border);"/>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
-        <span class="mono">ESP32-WROOM · LoRa/LTE Mesh · 2S LiFePO4</span>
+      <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:20px;padding:14px 4px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-dim);">
+        <span style="display:inline-flex;align-items:center;gap:8px;"><img src="./assets/ecovanguard-icon.png?v=20261231c" alt="EcoVanguard" style="width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;border:1px solid var(--border);"/>EcoVanguard Command Center · NH-275, SH-17 Ghat &amp; NH-766 Fleet Operations</span>
+        <span class="mono">ESP32-WROOM · MPU6050 · LoRa/LTE Mesh · 2S LiFePO4</span>
       </footer>`;
   }
 
@@ -2085,28 +2149,58 @@
     setTimeout(() => rec.stop(), 5000);
   }
 
-  function startHomeWalkthroughVideos() {
+  function startSingleVideoLoop(roleKey, canvasId, barId, chipAttr, drawFn) {
     if (homeVidRaf) { cancelAnimationFrame(homeVidRaf); homeVidRaf = null; }
     let last = performance.now();
     const tick = (now) => {
-      const mc = document.getElementById('vidMgrCanvas');
-      const cc = document.getElementById('vidCrewCanvas');
-      if (!mc || !cc) return;
+      const c = document.getElementById(canvasId);
+      if (!c) return;
       const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
-      if (homeVidState.mgr.playing) homeVidState.mgr.t = (homeVidState.mgr.t + dt) % VID_DURATION;
-      if (homeVidState.crew.playing) homeVidState.crew.t = (homeVidState.crew.t + dt) % VID_DURATION;
-      drawManagerFrame(mc.getContext('2d'), mc.width, mc.height, homeVidState.mgr.t);
-      drawCrewFrame(cc.getContext('2d'), cc.width, cc.height, homeVidState.crew.t);
-      const mb = document.getElementById('vidMgrBar'); if (mb) mb.style.width = `${(homeVidState.mgr.t / VID_DURATION) * 100}%`;
-      const cb = document.getElementById('vidCrewBar'); if (cb) cb.style.width = `${(homeVidState.crew.t / VID_DURATION) * 100}%`;
-      const mSc = Math.floor(homeVidState.mgr.t / 5) % 4;
-      document.querySelectorAll('[data-mgr-sc]').forEach(b => b.classList.toggle('active', Number(b.dataset.mgrSc) === mSc));
-      const cSc = Math.floor(homeVidState.crew.t / 5) % 4;
-      document.querySelectorAll('[data-crew-sc]').forEach(b => b.classList.toggle('active', Number(b.dataset.crewSc) === cSc));
+      if (homeVidState[roleKey].playing) homeVidState[roleKey].t = (homeVidState[roleKey].t + dt) % VID_DURATION;
+      drawFn(c.getContext('2d'), c.width, c.height, homeVidState[roleKey].t);
+      const bar = document.getElementById(barId);
+      if (bar) bar.style.width = `${(homeVidState[roleKey].t / VID_DURATION) * 100}%`;
+      const sc = Math.floor(homeVidState[roleKey].t / 5) % 4;
+      document.querySelectorAll(`[data-${chipAttr}]`).forEach(b => {
+        const key = chipAttr.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        b.classList.toggle('active', Number(b.dataset[key]) === sc);
+      });
       homeVidRaf = requestAnimationFrame(tick);
     };
     homeVidRaf = requestAnimationFrame(tick);
+  }
+
+  function bindManagerVideoControls() {
+    const mp = document.getElementById('vidMgrPlay');
+    if (mp) mp.onclick = () => { homeVidState.mgr.playing = !homeVidState.mgr.playing; mp.textContent = homeVidState.mgr.playing ? '⏸ Pause' : '▶ Play'; };
+    document.querySelectorAll('[data-mgr-sc]').forEach(b => b.onclick = () => { homeVidState.mgr.t = Number(b.dataset.mgrSc) * 5 + 0.05; });
+    const md = document.getElementById('vidMgrDl');
+    if (md) md.onclick = () => exportCanvasVideo('vidMgrCanvas', 'ecovanguard-manager-walkthrough.webm');
+    startSingleVideoLoop('mgr', 'vidMgrCanvas', 'vidMgrBar', 'mgr-sc', drawManagerFrame);
+  }
+
+  function bindCrewVideoControls() {
+    const cp = document.getElementById('vidCrewPlay');
+    if (cp) cp.onclick = () => { homeVidState.crew.playing = !homeVidState.crew.playing; cp.textContent = homeVidState.crew.playing ? '⏸ Pause' : '▶ Play'; };
+    document.querySelectorAll('[data-crew-sc]').forEach(b => b.onclick = () => { homeVidState.crew.t = Number(b.dataset.crewSc) * 5 + 0.05; });
+    const cd = document.getElementById('vidCrewDl');
+    if (cd) cd.onclick = () => exportCanvasVideo('vidCrewCanvas', 'ecovanguard-crew-walkthrough.webm');
+    startSingleVideoLoop('crew', 'vidCrewCanvas', 'vidCrewBar', 'crew-sc', drawCrewFrame);
+  }
+
+  function ensureManagerVideoInOverview() {
+    const tab = window.EV.getUI ? window.EV.getUI().tab : '';
+    const ws = document.getElementById('workspace');
+    if (!ws) return;
+    if (tab === 'overview' && ent.role === 'manager') {
+      if (!document.getElementById('mgrGuideVideoCard')) {
+        const div = document.createElement('div');
+        div.innerHTML = renderManagerGuideVideoCard();
+        ws.appendChild(div.firstElementChild);
+        bindManagerVideoControls();
+      }
+    }
   }
 
   function renderGuidePage() {
@@ -2208,6 +2302,7 @@
 
   // ===== REGISTER EXTENSION WITH BASE APP =====
   const ext = {
+    getRole: () => ent.role,
     dispatchPatrol: dispatchPatrolForSign,
     navItems: [
       { id: 'home', label: 'Project Home', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
@@ -2236,23 +2331,18 @@
     },
     bindTab: (tab, ws) => {
       if (tab === 'home' || tab === 'videos') {
-        ws.querySelectorAll('[data-go-tab]').forEach(b => b.onclick = () => window.EV.setTab(b.dataset.goTab));
-        const scrollToVids = () => {
-          const el = document.getElementById('walkthroughVideos');
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        };
-        const j1 = document.getElementById('homeJumpVidTop'); if (j1) j1.onclick = scrollToVids;
-        const j2 = document.getElementById('homeJumpVidHero'); if (j2) j2.onclick = scrollToVids;
-        startHomeWalkthroughVideos();
-        if (tab === 'videos') setTimeout(scrollToVids, 60);
-        const mp = document.getElementById('vidMgrPlay');
-        if (mp) mp.onclick = () => { homeVidState.mgr.playing = !homeVidState.mgr.playing; mp.textContent = homeVidState.mgr.playing ? '⏸ Pause' : '▶ Play'; };
-        const cp = document.getElementById('vidCrewPlay');
-        if (cp) cp.onclick = () => { homeVidState.crew.playing = !homeVidState.crew.playing; cp.textContent = homeVidState.crew.playing ? '⏸ Pause' : '▶ Play'; };
-        ws.querySelectorAll('[data-mgr-sc]').forEach(b => b.onclick = () => { homeVidState.mgr.t = Number(b.dataset.mgrSc) * 5 + 0.05; });
-        ws.querySelectorAll('[data-crew-sc]').forEach(b => b.onclick = () => { homeVidState.crew.t = Number(b.dataset.crewSc) * 5 + 0.05; });
-        const md = document.getElementById('vidMgrDl'); if (md) md.onclick = () => exportCanvasVideo('vidMgrCanvas', 'ecovanguard-manager-walkthrough.webm');
-        const cd = document.getElementById('vidCrewDl'); if (cd) cd.onclick = () => exportCanvasVideo('vidCrewCanvas', 'ecovanguard-crew-walkthrough.webm');
+        const goMgr = () => { ent.role = 'manager'; saveEnt(); updateHeaderWidgets(); window.EV.setTab('overview'); };
+        const goCrew = () => { ent.role = 'crew'; saveEnt(); updateHeaderWidgets(); window.EV.setTab('crew'); };
+        const b1 = document.getElementById('homeEnterManager'); if (b1) b1.onclick = goMgr;
+        const b2 = document.getElementById('homeEnterCrew'); if (b2) b2.onclick = goCrew;
+        const v1 = document.getElementById('homeVidLinkMgr'); if (v1) v1.onclick = goMgr;
+        const v2 = document.getElementById('homeVidLinkCrew'); if (v2) v2.onclick = goCrew;
+        const gdm = document.getElementById('guideDoneMgr'); if (gdm) gdm.onclick = goMgr;
+        ws.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => {
+          runtime.guideChapter = Number(b.dataset.ch);
+          window.EV.render();
+          setTimeout(() => document.getElementById('homeAppGuide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+        });
       }
       if (tab === 'guide') {
         ws.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { runtime.guideChapter = Number(b.dataset.ch); window.EV.render(); });
@@ -2281,8 +2371,14 @@
         };
       }
       if (tab === 'crew') {
+        if (ent.role === 'crew') bindCrewVideoControls();
         const sw = document.getElementById('entSwitchRoleBtn');
-        if (sw) sw.onclick = () => { ent.role = ent.role === 'manager' ? 'crew' : 'manager'; saveEnt(); updateHeaderWidgets(); window.EV.render(); };
+        if (sw) sw.onclick = () => {
+          ent.role = ent.role === 'manager' ? 'crew' : 'manager';
+          saveEnt();
+          updateHeaderWidgets();
+          window.EV.setTab(ent.role === 'crew' ? 'crew' : 'overview');
+        };
         const cu = document.getElementById('entCrewUnit');
         if (cu) cu.onchange = () => { ent.crewUnit = cu.value; saveEnt(); window.EV.render(); };
         const helpBtn = document.getElementById('entReqHelpBtn');
@@ -2448,6 +2544,7 @@
     afterRender: () => {
       ensureGlobalChrome();
       renderHitBannerAndOverlays();
+      ensureManagerVideoInOverview();
     },
     onImpact: (signId, cause) => pushCauseAlert(signId, cause, 'critical', cause.toLowerCase().includes('led') ? 'led' : 'tilt'),
     onModeChanged: (signId, mode) => {
